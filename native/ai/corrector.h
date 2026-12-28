@@ -5,12 +5,14 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 
 struct llama_model;
 struct llama_context;
+struct llama_batch_ext;
 
 namespace hitoiki {
 
@@ -46,13 +48,16 @@ class Corrector {
   void Cancel();
 
  private:
-  Corrector(llama_model* model, llama_context* context,
+  Corrector(llama_model* model, llama_context* context, llama_batch_ext* batch,
             const CorrectorOptions& options);
   static bool AbortCallback(void* self);
   bool ShouldStop() const;
+  // tokens を first_pos からの連続した位置に置いて読ませ、最後のトークンの次の予測を求める。
+  bool Decode(const int32_t* tokens, int n, int first_pos);
 
   llama_model* model_;
   llama_context* context_;
+  llama_batch_ext* batch_;
   CorrectorOptions options_;
   std::atomic<unsigned> cancel_epoch_{0};
   unsigned started_epoch_ = 0;
