@@ -37,7 +37,11 @@ class ReadingMatcherTest {
         assertEquals("来月の雑誌", LeftContext.clean("来月の雑誌"))
         assertEquals("来月の雑誌", LeftContext.clean("見出し\t来月の雑誌"))
         assertEquals("雑誌", LeftContext.clean("前の行\n見出し\r来月の\uEE02雑誌"))
+        // 私用領域の両端（U+E000、U+F8FF）は境界にし、その外（U+F900）は残す。
+        assertEquals("雑誌", LeftContext.clean("来月の\uE000雑誌"))
         assertEquals("雑誌", LeftContext.clean("来月の\uF8FF雑誌"))
+        assertEquals("来月の\uF900雑誌", LeftContext.clean("来月の\uF900雑誌"))
+        assertEquals("雑誌", LeftContext.clean("来月の\u007F雑誌"))
         assertEquals("雑誌", LeftContext.clean("来月の\uFFFD雑誌"))
         assertEquals("", LeftContext.clean("来月の雑誌\t"))
         assertEquals("", LeftContext.clean(""))
