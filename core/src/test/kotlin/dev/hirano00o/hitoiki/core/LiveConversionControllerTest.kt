@@ -17,7 +17,8 @@ class LiveConversionControllerTest {
     private val timer = FakeTimer()
     private val feedback = FeedbackStore(null)
     private val updates = mutableListOf<ViewState>()
-    private val c = LiveConversionController(engine, corrector, feedback, timer, { "雑誌" }, { updates += it })
+    private var leftContext = "雑誌"
+    private val c = LiveConversionController(engine, corrector, feedback, timer, { leftContext }, { updates += it })
 
     private val key = FeedbackStore.Key("にのります", "に乗ります", "に載ります")
 
@@ -31,6 +32,12 @@ class LiveConversionControllerTest {
         assertEquals("に乗ります", updates.last().text)
         assertEquals(Phase.LIVE, updates.last().phase)
         assertEquals(CorrectionRequest(1, "にのります", "雑誌"), corrector.requests.single())
+    }
+
+    @Test fun 左文脈は最後の制御文字や区切り文字より後だけをAIに渡す() {
+        leftContext = "見出し\t来月の雑誌"
+        type("にのります"); timer.fire()
+        assertEquals("来月の雑誌", corrector.requests.single().leftContext)
     }
 
     @Test fun 続きを打つとかなに戻り確定はしない() {

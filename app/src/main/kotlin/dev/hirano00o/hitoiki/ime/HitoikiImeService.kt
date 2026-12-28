@@ -18,6 +18,7 @@ import android.widget.TextView
 import dev.hirano00o.hitoiki.ai.LocalCorrector
 import dev.hirano00o.hitoiki.core.FeedbackStore
 import dev.hirano00o.hitoiki.core.KeyResult
+import dev.hirano00o.hitoiki.core.LeftContext
 import dev.hirano00o.hitoiki.core.LiveConversionController
 import dev.hirano00o.hitoiki.core.Phase
 import dev.hirano00o.hitoiki.core.Timer
@@ -215,9 +216,12 @@ class HitoikiImeService : InputMethodService() {
         handler.postDelayed({ if (c.isIdle) setCandidatesViewShown(false) }, 800)
     }
 
-    private fun captureContext() {
-        leftContext = currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)
-            ?.toString()?.substringAfterLast('\n').orEmpty()
+    private fun captureContext() =
+        updateContext(currentInputConnection?.getTextBeforeCursor(LeftContext.MAX_LENGTH, 0)?.toString().orEmpty())
+
+    /** 改行やタブなどの境界より前は、別の行や欄なので文脈に使わない。 */
+    private fun updateContext(text: String) {
+        leftContext = LeftContext.from(text)
         engine?.precedingText = leftContext
     }
 
@@ -230,8 +234,7 @@ class HitoikiImeService : InputMethodService() {
             if (commit.isNotEmpty()) {
                 ic.commitText(commit, 1)
                 composingShown = false
-                leftContext = (leftContext + commit).takeLast(CONTEXT_LENGTH)
-                engine?.precedingText = leftContext
+                updateContext(leftContext + commit)
             }
             if (!rawField) {
                 if (state.segments.isNotEmpty()) {
@@ -295,7 +298,6 @@ class HitoikiImeService : InputMethodService() {
     }
 
     private companion object {
-        const val CONTEXT_LENGTH = 40
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }
