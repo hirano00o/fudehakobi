@@ -1,30 +1,25 @@
 #!/usr/bin/env bash
-# APK が、渡したキーストアの鍵で署名されていることを確かめる。
-# 使い方: HITOIKI_DEBUG_KEYSTORE_PASSWORD=... scripts/check_apk_signature.sh APK キーストア
-#   ANDROID_HOME が必要。証明書の指紋（SHA-256）を出力する。指紋は秘密ではない。
+# APK が、固定の鍵（シークレットに置いたキーストアの別名 hitoiki-debug）で署名されていることを確かめる。
+# 使い方: scripts/check_apk_signature.sh APK
+#   ANDROID_HOME が必要。証明書の指紋（SHA-256）は秘密ではない。
 set -euo pipefail
 
+# 鍵を作り直してシークレットを入れ替えたら、ここも変える。
+# 変えると、前の鍵の APK の上には入れられなくなる。
+expected=989b245958933d1e22d94ce90bc3ae3252e8226f8e712d72a2409fec8796b686
+
 apk=$1
-keystore=$2
 : "${ANDROID_HOME:?ANDROID_HOME を設定する}"
-: "${HITOIKI_DEBUG_KEYSTORE_PASSWORD:?HITOIKI_DEBUG_KEYSTORE_PASSWORD を設定する}"
-
-# 16 進の指紋を、区切りなしの小文字にそろえる。
-normalize() { tr -d ':' | tr '[:upper:]' '[:lower:]'; }
-
-expected=$(keytool -list -keystore "$keystore" -storepass:env HITOIKI_DEBUG_KEYSTORE_PASSWORD -alias hitoiki-debug |
-  sed -n 's/.*(SHA-256): *//p' | normalize) || true
-[[ -n "$expected" ]] || { echo "キーストアから hitoiki-debug の証明書を読めない（中身、パスワード、別名のどれかが違う）" >&2; exit 1; }
-
 apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
 [[ -n "$apksigner" ]] || { echo "apksigner がない" >&2; exit 1; }
-# 署名者の行の書き方は apksigner の版や署名の方式で変わるので、署名者の証明書の行をすべて拾う。
-# 署名者が複数いる場合や鍵が違う場合は、キーストアの指紋 1 つと一致しない。
+
+# 署名者の行の書き方は apksigner の版や署名の方式で変わるので、証明書の指紋の行をすべて拾う。
+# 署名者が複数いる場合や鍵が違う場合は、期待する指紋 1 つと一致しない。
 certs=$("$apksigner" verify --print-certs "$apk")
-actual=$(sed -n 's/^Signer .*certificate SHA-256 digest: *//p' <<<"$certs" | normalize | sort -u)
+actual=$(sed -n 's/.*certificate SHA-256 digest: *//p' <<<"$certs" | sort -u)
 
 if [[ "$actual" != "$expected" ]]; then
-  echo "APK の署名がキーストアの鍵と違う（キーストア: $expected）。apksigner の出力:" >&2
+  echo "APK の署名が固定の鍵と違う（期待: $expected）。apksigner の出力:" >&2
   echo "$certs" >&2
   exit 1
 fi

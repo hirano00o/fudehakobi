@@ -82,10 +82,8 @@ jobs:
         env:
           HITOIKI_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
         run: ./gradlew :app:assembleDebug
-      - name: APK が用意した鍵で署名されていること
-        env:
-          HITOIKI_DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
-        run: scripts/check_apk_signature.sh "$APK" "$HITOIKI_DEBUG_KEYSTORE"
+      - name: APK が固定の鍵で署名されていること
+        run: scripts/check_apk_signature.sh "$APK"
       - name: APK が権限を要求しないこと
         run: scripts/check_no_permissions.sh "$APK"
       - name: APK に必要なものが入っていること
