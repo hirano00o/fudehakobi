@@ -54,6 +54,13 @@ class NagamochiIntegrationTest {
         assertEquals("か", type("ka").view.text)
     }
 
+    @Test fun 左文脈にタブがあってもその後の文脈で補正する() {
+        leftContext = "見出し\tこの記事は来月の雑誌"
+        type("ninorimasu"); timer.fire()
+        assertEquals("に載ります", corrector!!.deliver())
+        assertTrue(c.view.corrected)
+    }
+
     @Test fun Mozcの結果と同じなら補正を出さない() {
         leftContext = "駅前からバス"
         type("ninorimasu"); timer.fire()

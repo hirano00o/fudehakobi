@@ -36,6 +36,9 @@ class ReadingMatcherTest {
     @Test fun 制御文字や異常な長さは落とす() {
         assertFalse(CorrectionValidator.accept("かんじ", "漢字\uEE01"))
         assertFalse(CorrectionValidator.accept("かんじ", "漢\n字"))
+        assertFalse(CorrectionValidator.accept("かんじ", "漢\u2028字"))
+        assertFalse(CorrectionValidator.accept("かんじ", "漢\uFFFC字"))
+        assertFalse(CorrectionValidator.accept("かんじ", "漢\uD83D字"))
         assertFalse(CorrectionValidator.accept("かんじ", "漢".repeat(20)))
         assertTrue(CorrectionValidator.accept("かんじ", "漢字"))
     }
