@@ -36,8 +36,7 @@ option(HITOIKI_WARNINGS_AS_ERRORS "警告をエラーにする" OFF)
 add_library(hitoiki_warnings INTERFACE)
 target_compile_options(hitoiki_warnings INTERFACE -Wall -Wextra)
 if(HITOIKI_WARNINGS_AS_ERRORS)
-  # 固定した版の llama.cpp は llama_decode を非推奨にしている。置き換えは別の変更で行う。
-  target_compile_options(hitoiki_warnings INTERFACE -Werror -Wno-error=deprecated-declarations)
+  target_compile_options(hitoiki_warnings INTERFACE -Werror)
 endif()
 
 add_library(hitoiki_corrector STATIC corrector.cc)
