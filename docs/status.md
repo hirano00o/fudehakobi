@@ -14,8 +14,8 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 `.github/workflows/apk.yml` が確かめるもの（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` を変えたとき）。
 
 - `scripts/build_mozc.sh` による、固定した版の Mozc の `libmozc.so`（arm64-v8a）と `mozc.data` のビルド
-- それらとモデルを入れた debug の APK のビルド。APK に `libmozc.so`、`libhitoiki_ai.so`、`mozc.data`、モデルが入っていて、権限を要求しないこと。APK は約 94 MB
-  - キャッシュがないとき、全体で約 25 分かかった
+- それらとモデルを入れた debug の APK のビルド。APK に `libmozc.so`、`libhitoiki_ai.so`、`mozc.data`、モデルが入っていて、権限を要求しないこと。APK は約 115 MB（成果物の zip は約 94 MB）
+  - キャッシュがないとき、全体で約 25 分かかった。キャッシュがあるときは約 4 分半
 
 手元で一度確かめたもの。
 
