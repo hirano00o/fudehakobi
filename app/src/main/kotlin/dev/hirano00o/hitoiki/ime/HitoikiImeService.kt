@@ -86,13 +86,17 @@ class HitoikiImeService : InputMethodService() {
         gravity = Gravity.CENTER
         val pad = (24 * resources.displayMetrics.density).toInt()
         setPadding(pad, pad, pad, pad * 2)
-        addView(TextView(context).apply {
-            text = if (engine == null) "Mozc を読み込めませんでした" else "物理キーボードを接続してください"
-        })
-        addView(Button(context).apply {
-            text = "ほかのキーボードに切り替える"
-            setOnClickListener { if (!switchToPreviousInputMethod()) requestShowInputMethodPicker() }
-        })
+        addView(
+            TextView(context).apply {
+                text = if (engine == null) "Mozc を読み込めませんでした" else "物理キーボードを接続してください"
+            },
+        )
+        addView(
+            Button(context).apply {
+                text = "ほかのキーボードに切り替える"
+                setOnClickListener { if (!switchToPreviousInputMethod()) requestShowInputMethodPicker() }
+            },
+        )
     }
 
     private fun requestShowInputMethodPicker() {
@@ -110,15 +114,18 @@ class HitoikiImeService : InputMethodService() {
         val type = attribute.inputType
         val variation = type and InputType.TYPE_MASK_VARIATION
         val password = when (type and InputType.TYPE_MASK_CLASS) {
-            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_TEXT ->
+                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+
             InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> true
+
             else -> false
         }
         directField = password
-        rawField = type == InputType.TYPE_NULL ||
-            (type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+        val visiblePassword = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        rawField = type == InputType.TYPE_NULL || visiblePassword
 
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val learning = settings.learning && !private
@@ -165,7 +172,12 @@ class HitoikiImeService : InputMethodService() {
         if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
 
     override fun onUpdateSelection(
-        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         lastCandidatesStart = candidatesStart
@@ -270,7 +282,10 @@ class HitoikiImeService : InputMethodService() {
 
         override fun schedule(delayMs: Long, action: () -> Unit) {
             cancel()
-            scheduled = Runnable { scheduled = null; action() }.also { handler.postDelayed(it, delayMs) }
+            scheduled = Runnable {
+                scheduled = null
+                action()
+            }.also { handler.postDelayed(it, delayMs) }
         }
 
         override fun cancel() {

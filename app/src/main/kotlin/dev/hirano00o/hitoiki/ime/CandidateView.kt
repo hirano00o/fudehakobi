@@ -48,7 +48,10 @@ internal class CandidateView(context: Context, private val onSelect: (Int) -> Un
             v.setOnClickListener { onSelect(c.id) }
             row.addView(v)
         }
-        post { focused?.let { requestChildRectangleOnScreen(row, android.graphics.Rect(it.left, 0, it.right, it.height), true) } ?: scrollTo(0, 0) }
+        post {
+            focused?.let { requestChildRectangleOnScreen(row, android.graphics.Rect(it.left, 0, it.right, it.height), true) }
+                ?: scrollTo(0, 0)
+        }
     }
 
     private fun label(text: String, bold: Boolean = false, dim: Boolean = false) = TextView(context).apply {

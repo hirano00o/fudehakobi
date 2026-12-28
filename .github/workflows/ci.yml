@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # main では、続けてマージしても各コミットの結果を残す。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KTLINT_VERSION: 2.0.0
+      KTLINT_SHA256: 863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: lint ツールの取得
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o ktlint \
+            "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          curl -fsSL --retry 3 -o actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          sha256sum -c <<SUMS
+          ${KTLINT_SHA256}  ktlint
+          ${ACTIONLINT_SHA256}  actionlint.tar.gz
+          SUMS
+          tar xzf actionlint.tar.gz actionlint
+          chmod +x ktlint
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: lint
+        run: scripts/lint.sh
+      - name: gradle-wrapper.jar が公式のものであること
+        run: scripts/check_gradle_wrapper.sh
+
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: Mozc の取得（状態遷移のテスト用）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mozc-server emacs-mozc-bin
+      - name: core のテスト
+        env:
+          HITOIKI_REQUIRE_MOZC: 1
+        # :app を構成しない（NDK の取得を避ける）。
+        run: ./gradlew :core:test --configure-on-demand
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      MODEL: app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: モデルのキャッシュ
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/src/main/assets/*.gguf
+          key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
+      - name: 依存物の取得
+        run: scripts/fetch_deps.sh
+      - name: ビルド
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+          cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
+          cmake --build build/ai
+      # 2 CPU のランナーで、スレッド数を 3 以上にすると変換が時間切れになった（docs/status.md）。
+      # アプリの値（LocalCorrector.THREADS = 4）では、このランナーでは確かめられない。
+      - name: 推論のテストと変換例（スレッド数は CPU 数）
+        run: |
+          threads=$(nproc)
+          ./build/ai/corrector_test "$MODEL" "$threads"
+          ./build/ai/ai_bench "$MODEL" "$threads" 3 </dev/null 2>/dev/null
+
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: 依存物の取得（モデルと Mozc の成果物は除く）
+        run: SKIP_MODEL=1 scripts/fetch_deps.sh
+      # libmozc.so とモデルは入らない。Kotlin と JNI がビルドできることだけを確かめる。
+      - name: ビルドと Android lint
+        run: ./gradlew :app:assembleDebug :app:lintDebug
+      - name: APK が権限を要求しないこと
+        run: scripts/check_no_permissions.sh app/build/outputs/apk/debug/app-debug.apk

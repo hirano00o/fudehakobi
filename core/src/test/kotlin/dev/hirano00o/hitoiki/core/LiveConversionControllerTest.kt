@@ -11,7 +11,7 @@ class LiveConversionControllerTest {
         mapOf(
             "にのります" to listOf("に乗ります", "に載ります"),
             "にのりますね" to listOf("に乗りますね"),
-        )
+        ),
     )
     private val corrector = FakeCorrector()
     private val timer = FakeTimer()
