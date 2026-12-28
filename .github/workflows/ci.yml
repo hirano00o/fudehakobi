@@ -90,15 +90,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build
           cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
           cmake --build build/ai
-      - name: 推論のテスト
-        run: ./build/ai/corrector_test "$MODEL"
-      - name: 切り分け（一時的）
+      # スレッド数が CPU 数を超えると、変換が時間切れになるほど遅くなる（2 CPU のランナーで 3 以上）。
+      # アプリの値（LocalCorrector.THREADS = 4）では、このランナーでは確かめられない。
+      - name: 推論のテストと変換例（スレッド数は CPU 数）
         run: |
-          echo "CPU: $(nproc)"
-          for threads in 1 2 3 4; do
-            echo "== threads=$threads"
-            timeout 60 ./build/ai/ai_bench "$MODEL" "$threads" 1 </dev/null 2>/dev/null || echo "rc=$?"
-          done
+          threads=$(nproc)
+          ./build/ai/corrector_test "$MODEL" "$threads"
+          ./build/ai/ai_bench "$MODEL" "$threads" 3 </dev/null 2>/dev/null
 
   app:
     runs-on: ubuntu-24.04
@@ -119,10 +117,3 @@ jobs:
         run: ./gradlew :app:assembleDebug :app:lintDebug
       - name: APK が権限を要求しないこと
         run: scripts/check_no_permissions.sh app/build/outputs/apk/debug/app-debug.apk
-      - name: 権限のある APK を検出できること（一時的）
-        run: |
-          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET" />\n    <application#' app/src/main/AndroidManifest.xml
-          ./gradlew :app:assembleDebug
-          git checkout app/src/main/AndroidManifest.xml
-          "$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)" dump permissions app/build/outputs/apk/debug/app-debug.apk
-          if scripts/check_no_permissions.sh app/build/outputs/apk/debug/app-debug.apk; then echo "検出できない"; exit 1; fi
