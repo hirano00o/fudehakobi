@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      KTLINT_VERSION: 2.0.0
+      KTLINT_SHA256: 863fb449dff3d682a28eef9d00efec86e7da80228a413a11d235eda7472478e5
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: lint ツールの取得
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          cd "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 -o ktlint \
+            "https://github.com/pinterest/ktlint/releases/download/${KTLINT_VERSION}/ktlint"
+          curl -fsSL --retry 3 -o actionlint.tar.gz \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          sha256sum -c <<SUMS
+          ${KTLINT_SHA256}  ktlint
+          ${ACTIONLINT_SHA256}  actionlint.tar.gz
+          SUMS
+          tar xzf actionlint.tar.gz actionlint
+          chmod +x ktlint
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: lint
+        run: scripts/lint.sh
+
+  core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Mozc の取得（状態遷移のテスト用）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mozc-server emacs-mozc-bin
+      - name: core のテスト
+        env:
+          HITOIKI_REQUIRE_MOZC: 1
+        run: ./gradlew :core:test
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: モデルのキャッシュ
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/src/main/assets/*.gguf
+          key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
+      - name: 依存物の取得
+        run: scripts/fetch_deps.sh
+      - name: ビルド
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+          cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
+          cmake --build build/ai
+      - name: 推論のテスト
+        run: ./build/ai/corrector_test app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf
+      - name: 変換例と速度（参考）
+        if: always()
+        run: ./build/ai/ai_bench app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf 4 3 </dev/null 2>/dev/null
+
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: 依存物の取得（モデルと Mozc の成果物は除く）
+        run: SKIP_MODEL=1 scripts/fetch_deps.sh
+      # libmozc.so とモデルは入らない。Kotlin と JNI がビルドできることだけを確かめる。
+      - name: ビルドと Android lint
+        run: ./gradlew :app:assembleDebug :app:lintDebug
+      - name: APK が権限を要求しないこと
+        run: scripts/check_no_permissions.sh app/build/outputs/apk/debug/app-debug.apk

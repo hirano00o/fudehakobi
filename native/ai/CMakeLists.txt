@@ -31,20 +31,29 @@ if(ANDROID)
 endif()
 add_subdirectory("${LLAMA_DIR}" llama.cpp EXCLUDE_FROM_ALL)
 
+# このディレクトリのコードにだけ警告を付ける。llama.cpp には付けない。CI では警告をエラーにする。
+option(HITOIKI_WARNINGS_AS_ERRORS "警告をエラーにする" OFF)
+add_library(hitoiki_warnings INTERFACE)
+target_compile_options(hitoiki_warnings INTERFACE -Wall -Wextra)
+if(HITOIKI_WARNINGS_AS_ERRORS)
+  # 固定した版の llama.cpp は llama_decode を非推奨にしている。置き換えは別の変更で行う。
+  target_compile_options(hitoiki_warnings INTERFACE -Werror -Wno-error=deprecated-declarations)
+endif()
+
 add_library(hitoiki_corrector STATIC corrector.cc)
 target_include_directories(hitoiki_corrector PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(hitoiki_corrector PUBLIC llama)
+target_link_libraries(hitoiki_corrector PUBLIC llama PRIVATE hitoiki_warnings)
 
 if(ANDROID)
   add_library(hitoiki_ai SHARED jni.cc)
-  target_link_libraries(hitoiki_ai PRIVATE hitoiki_corrector)
+  target_link_libraries(hitoiki_ai PRIVATE hitoiki_corrector hitoiki_warnings)
   target_link_options(hitoiki_ai PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,--gc-sections")
 endif()
 
 add_executable(ai_bench bench.cc)
-target_link_libraries(ai_bench PRIVATE hitoiki_corrector)
+target_link_libraries(ai_bench PRIVATE hitoiki_corrector hitoiki_warnings)
 
 if(NOT ANDROID)
   add_executable(corrector_test corrector_test.cc)
-  target_link_libraries(corrector_test PRIVATE hitoiki_corrector)
+  target_link_libraries(corrector_test PRIVATE hitoiki_corrector hitoiki_warnings)
 endif()
