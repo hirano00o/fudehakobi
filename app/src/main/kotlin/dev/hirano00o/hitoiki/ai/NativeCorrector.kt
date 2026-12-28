@@ -28,8 +28,11 @@ internal class NativeCorrector private constructor(private var handle: Long) {
         }
 
         @JvmStatic private external fun nativeLoad(path: ByteArray, threads: Int, timeoutMs: Int): Long
+
         @JvmStatic private external fun nativeConvert(handle: Long, reading: ByteArray, context: ByteArray): ByteArray?
+
         @JvmStatic private external fun nativeCancel(handle: Long)
+
         @JvmStatic private external fun nativeFree(handle: Long)
     }
 }

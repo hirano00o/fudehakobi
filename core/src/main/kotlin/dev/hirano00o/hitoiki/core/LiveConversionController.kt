@@ -136,14 +136,16 @@ class LiveConversionController(
         val plain = !key.ctrl && !key.shift && !key.alt
         return when {
             shown != null && plain && key.special == SpecialKey.ENTER -> commitCorrection(shown)
+
             shown != null && plain && (key.special == SpecialKey.SPACE || key.special == SpecialKey.ESCAPE) -> {
                 if (config.learning) feedback.reject(feedbackKey(shown))
                 correction = null
                 correctionDismissed = true
                 KeyResult(true, "", view)
             }
+
             // 文字の追加・削除と ESC は、かなの状態に戻してから処理する。
-            key.char != null && !key.ctrl && !key.alt || key.special in EDITING_KEYS -> {
+            (key.char != null && !key.ctrl && !key.alt) || key.special in EDITING_KEYS -> {
                 correction = null
                 val reverted = engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
                 if (key.special == SpecialKey.ESCAPE) {
@@ -155,6 +157,7 @@ class LiveConversionController(
                     forward(key)
                 }
             }
+
             else -> {
                 correction = null
                 forward(key)
@@ -175,7 +178,11 @@ class LiveConversionController(
             out.converting -> Phase.SELECTING
             else -> Phase.COMPOSING
         }
-        if (phase == Phase.IDLE) clearState() else if (edited) liveSuppressed = false
+        if (phase == Phase.IDLE) {
+            clearState()
+        } else if (edited) {
+            liveSuppressed = false
+        }
         if (phase == Phase.COMPOSING && liveEligible()) {
             timer.schedule(config.liveDelayMs) {
                 if (phase == Phase.COMPOSING && startLive(requestCorrection = true)) onAsyncUpdate(view)

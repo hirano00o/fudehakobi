@@ -10,7 +10,6 @@ import dev.hirano00o.hitoiki.core.EngineOutput
 import dev.hirano00o.hitoiki.core.ImeKey
 import dev.hirano00o.hitoiki.core.Segment
 import dev.hirano00o.hitoiki.core.SpecialKey
-import java.io.File
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Command
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Input
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.KeyEvent
@@ -19,6 +18,7 @@ import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Preedit
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.SessionCommand
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.UserHistoryData
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoConfig.Config
+import java.io.File
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Context as MozcContext
 
 /** 本家 Mozc（無改造の libmozc.so）を呼ぶ。1 スレッドから使う。 */
@@ -51,9 +51,9 @@ class MozcEngine private constructor() : ConversionEngine {
     override fun selectCandidate(id: Int): EngineOutput = convert(
         evalInSession(
             Input.newBuilder().setType(Input.CommandType.SEND_COMMAND).setCommand(
-                SessionCommand.newBuilder().setType(SessionCommand.CommandType.SUBMIT_CANDIDATE).setId(id)
-            )
-        )
+                SessionCommand.newBuilder().setType(SessionCommand.CommandType.SUBMIT_CANDIDATE).setId(id),
+            ),
+        ),
     )
 
     override fun reset() {
@@ -61,7 +61,7 @@ class MozcEngine private constructor() : ConversionEngine {
         for (type in listOf(SessionCommand.CommandType.REVERT, SessionCommand.CommandType.RESET_CONTEXT)) {
             evalInSession(
                 Input.newBuilder().setType(Input.CommandType.SEND_COMMAND)
-                    .setCommand(SessionCommand.newBuilder().setType(type))
+                    .setCommand(SessionCommand.newBuilder().setType(type)),
             )
         }
     }
@@ -70,7 +70,7 @@ class MozcEngine private constructor() : ConversionEngine {
         if (!learning) return
         eval(
             Input.newBuilder().setType(Input.CommandType.ADD_USER_HISTORY).setContext(context())
-                .setUserHistoryData(UserHistoryData.newBuilder().setKey(reading).setValue(text))
+                .setUserHistoryData(UserHistoryData.newBuilder().setKey(reading).setValue(text)),
         )
     }
 
@@ -92,8 +92,11 @@ class MozcEngine private constructor() : ConversionEngine {
             .setSessionKeymap(Config.SessionKeymap.MSIME)
             .setPreeditMethod(Config.PreeditMethod.ROMAN)
             .setSpaceCharacterForm(
-                if (fullWidthSpace) Config.FundamentalCharacterForm.FUNDAMENTAL_INPUT_MODE
-                else Config.FundamentalCharacterForm.FUNDAMENTAL_HALF_WIDTH
+                if (fullWidthSpace) {
+                    Config.FundamentalCharacterForm.FUNDAMENTAL_INPUT_MODE
+                } else {
+                    Config.FundamentalCharacterForm.FUNDAMENTAL_HALF_WIDTH
+                },
             )
         eval(Input.newBuilder().setType(Input.CommandType.SET_CONFIG).setConfig(config))
     }
@@ -101,7 +104,7 @@ class MozcEngine private constructor() : ConversionEngine {
     private fun context(): MozcContext = MozcContext.newBuilder()
         .setPrecedingText(precedingText)
         .setHistoryLearningLevel(
-            if (learning) Config.HistoryLearningLevel.DEFAULT_HISTORY else Config.HistoryLearningLevel.READ_ONLY
+            if (learning) Config.HistoryLearningLevel.DEFAULT_HISTORY else Config.HistoryLearningLevel.READ_ONLY,
         )
         .build()
 

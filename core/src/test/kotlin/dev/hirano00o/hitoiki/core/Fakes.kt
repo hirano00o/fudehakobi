@@ -55,18 +55,22 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
                 if (reading.isEmpty()) return EngineOutput(consumed = true, committed = "　")
                 index = (index + 1) % candidates().size
             }
+
             SpecialKey.ESCAPE -> {
                 if (reading.isEmpty()) return EngineOutput(consumed = false)
                 if (converting) index = -1 else reading = ""
             }
+
             SpecialKey.BACKSPACE -> {
                 if (reading.isEmpty()) return EngineOutput(consumed = false)
                 if (converting) index = -1 else reading = reading.dropLast(1)
             }
+
             SpecialKey.ENTER -> {
                 if (reading.isEmpty()) return EngineOutput(consumed = false)
                 return out(commit())
             }
+
             else -> return if (reading.isEmpty()) EngineOutput(consumed = false) else out()
         }
         return out()
