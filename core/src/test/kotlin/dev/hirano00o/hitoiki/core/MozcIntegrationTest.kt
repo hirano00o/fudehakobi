@@ -1,19 +1,24 @@
 package dev.hirano00o.hitoiki.core
 
-import java.io.BufferedReader
-import java.io.BufferedWriter
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 /**
  * 実際の Mozc に対して状態遷移を確かめる。
  *
  * Linux で `apt install mozc-server emacs-mozc-bin` を行うと有効になる。なければ飛ばす。
- * Mozc の学習で候補の順位が変わるため、使い捨てのユーザーで動かすことを勧める。
+ * 環境変数 `HITOIKI_REQUIRE_MOZC=1` を付けると、飛ばさずに失敗させる（CI 用）。
+ * Mozc は root では動かないので、一般ユーザーで実行すること。
  */
 class MozcIntegrationTest {
     private var engine: MozcHelperEngine? = null
@@ -24,6 +29,7 @@ class MozcIntegrationTest {
 
     @Before fun setUp() {
         val e = MozcHelperEngine.start()
+        if (System.getenv("HITOIKI_REQUIRE_MOZC") == "1") assertNotNull("mozc_emacs_helper を起動できない", e)
         assumeTrue("mozc_emacs_helper がない", e != null)
         engine = e
         c = LiveConversionController(e!!, corrector, feedback, timer)
@@ -95,6 +101,7 @@ class MozcIntegrationTest {
 
 /** Emacs 用の補助プロセス経由で Mozc を呼ぶ。 */
 class MozcHelperEngine private constructor(
+    private val home: File,
     private val process: Process,
     private val input: BufferedWriter,
     private val output: BufferedReader,
@@ -126,7 +133,11 @@ class MozcHelperEngine private constructor(
     }
 
     fun close() {
+        // 補助プロセスが起動した mozc_server は、親が終わっても残る。先に止める。
+        process.descendants().forEach { it.destroy() }
         process.destroy()
+        process.waitFor()
+        home.deleteRecursively()
     }
 
     private fun parse(s: String): EngineOutput {
@@ -145,11 +156,23 @@ class MozcHelperEngine private constructor(
     }
 
     companion object {
-        fun start(): MozcHelperEngine? = try {
-            val p = ProcessBuilder("mozc_emacs_helper").redirectErrorStream(true).start()
-            MozcHelperEngine(p, p.outputStream.bufferedWriter(), p.inputStream.bufferedReader())
-        } catch (_: java.io.IOException) {
-            null
+        fun start(): MozcHelperEngine? {
+            // Mozc は学習で候補の順位を変える。利用者の設定に影響されず、影響も与えないように、毎回空のホームで動かす。
+            val home = Files.createTempDirectory("hitoiki-mozc").toFile()
+            // Mozc 2.28 は ~/.config がないと起動に失敗する。
+            File(home, ".config").mkdirs()
+            val builder = ProcessBuilder("mozc_emacs_helper").redirectErrorStream(true)
+            builder.environment().apply {
+                put("HOME", home.path)
+                remove("XDG_CONFIG_HOME")
+            }
+            return try {
+                val p = builder.start()
+                MozcHelperEngine(home, p, p.outputStream.bufferedWriter(), p.inputStream.bufferedReader())
+            } catch (_: IOException) {
+                home.deleteRecursively()
+                null
+            }
         }
     }
 }
