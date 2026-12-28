@@ -90,7 +90,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ninja-build
           cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
           cmake --build build/ai
-      # スレッド数が CPU 数を超えると、変換が時間切れになるほど遅くなる（2 CPU のランナーで 3 以上）。
+      # 2 CPU のランナーで、スレッド数を 3 以上にすると変換が時間切れになった（docs/status.md）。
       # アプリの値（LocalCorrector.THREADS = 4）では、このランナーでは確かめられない。
       - name: 推論のテストと変換例（スレッド数は CPU 数）
         run: |

@@ -13,6 +13,7 @@ int main(int argc, char** argv) {
   if (argc < 2) return 2;
   hitoiki::CorrectorOptions options;
   options.threads = argc > 2 ? std::atoi(argv[2]) : 2;
+  if (options.threads < 1) return 2;
   options.timeout = std::chrono::seconds(30);
 
   CHECK(hitoiki::Corrector::Load("/nonexistent.gguf", options) == nullptr);
