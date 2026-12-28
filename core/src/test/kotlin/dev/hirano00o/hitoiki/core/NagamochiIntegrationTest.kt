@@ -46,7 +46,7 @@ class NagamochiIntegrationTest {
         leftContext = "この記事は来月の雑誌"
         type("ninorimasu"); timer.fire()
         assertEquals("に乗ります", c.view.text)
-        corrector!!.deliver()
+        assertEquals("に載ります", corrector!!.deliver())
         assertTrue(c.view.corrected)
         assertEquals("に載ります", c.view.text)
         assertEquals("に載ります", press(SpecialKey.ENTER).commit)
@@ -57,7 +57,8 @@ class NagamochiIntegrationTest {
     @Test fun Mozcの結果と同じなら補正を出さない() {
         leftContext = "駅前からバス"
         type("ninorimasu"); timer.fire()
-        corrector!!.deliver()
+        // モデルが答えを返したうえで（時間切れや不採用ではなく）、Mozc と同じだから出さないことを確かめる。
+        assertEquals("に乗ります", corrector!!.deliver())
         assertFalse(c.view.corrected)
         assertEquals("に乗ります", c.view.text)
         assertEquals("に乗ります", press(SpecialKey.ENTER).commit)
@@ -66,7 +67,7 @@ class NagamochiIntegrationTest {
 
 /**
  * `corrector_cli` 経由でモデルを呼ぶ。アプリの LocalCorrector と同じく、読みはカタカナにして渡す。
- * 結果は、テストが [deliver] を呼んだときに返す（アプリでは別スレッドの推論が終わったとき）。
+ * 結果は、テストが [deliver] を呼んだときに [onResult] へ渡す（アプリでは別スレッドの推論が終わったとき）。
  */
 class CliCorrector private constructor(
     private val process: Process,
@@ -84,13 +85,15 @@ class CliCorrector private constructor(
         pending = null
     }
 
-    fun deliver() {
+    /** 待っている要求をモデルに渡し、結果を返す。変換できなかったときは null。 */
+    fun deliver(): String? {
         val request = checkNotNull(pending) { "要求がない" }
         pending = null
         input.write("${ReadingMatcher.toKatakana(request.reading)}\t${request.leftContext}\n")
         input.flush()
-        val text = checkNotNull(output.readLine()) { "corrector_cli が応答しない" }
-        onResult(request.id, text.ifEmpty { null })
+        val text = checkNotNull(output.readLine()) { "corrector_cli が応答しない" }.ifEmpty { null }
+        onResult(request.id, text)
+        return text
     }
 
     fun close() {

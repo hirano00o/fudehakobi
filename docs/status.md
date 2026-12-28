@@ -9,7 +9,7 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
   - 変換例: 「駅前からバス」の後の「ニノリマス」は「に乗ります」、「この記事は来月の雑誌」の後では「に載ります」
   - 参考: この CI の環境で、読み 10 文字前後の p50 は 60〜130 ms（実行ごとに揺れる）。端末の速度の目安にはならない
 - 変換制御・Mozc 2.28・nagamochi をつないだ通しの動作（`NagamochiIntegrationTest`）。「この記事は来月の雑誌」の後の「にのります」が、Mozc の「に乗ります」から「に載ります」に変わり、Enter でそれが確定する。「駅前からバス」の後では補正が出ない
-  - モデルはテスト用のコマンド（`corrector_cli`）経由で呼ぶ。アプリの経路（`LocalCorrector`、JNI、`HitoikiImeService`）は通らない
+  - モデルはテスト用のコマンド（`corrector_cli`）経由で、2 スレッド、時間切れ 30 秒で呼ぶ。アプリの経路（`LocalCorrector`、JNI、`HitoikiImeService`）は通らない
 - Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug` と `:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
 - できた debug の APK が権限を 1 つも要求しないこと
 
