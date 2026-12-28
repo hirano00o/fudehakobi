@@ -1,0 +1,88 @@
+name: APK
+
+# libmozc.so とモデルを入れた debug の APK を作る。Mozc のビルドは時間がかかるので、
+# 成果物をキャッシュし、取得やビルドの手順が変わったときだけ作り直す。
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: &paths
+      - .github/workflows/apk.yml
+      - scripts/build_mozc.sh
+      - scripts/fetch_deps.sh
+  push:
+    branches: [main]
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      APK: app/build/outputs/apk/debug/app-debug.apk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - name: モデルのキャッシュ
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app/src/main/assets/*.gguf
+          key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
+      - name: 依存物の取得
+        run: scripts/fetch_deps.sh
+      # build_mozc.sh に渡す引数はこのファイルにあるので、キーに含める。
+      - name: Mozc の成果物のキャッシュ
+        id: mozc
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            app/src/main/jniLibs/arm64-v8a/libmozc.so
+            app/src/main/assets/mozc.data
+          key: mozc-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', '.github/workflows/apk.yml') }}
+      # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
+      - name: Bazel のキャッシュの復元
+        if: steps.mozc.outputs.cache-hit != 'true'
+        id: bazel
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: bazel-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', '.github/workflows/apk.yml') }}
+      - name: Mozc のビルド
+        if: steps.mozc.outputs.cache-hit != 'true'
+        run: scripts/build_mozc.sh --disk_cache="$RUNNER_TEMP/bazel_disk_cache"
+      - name: Bazel のキャッシュの保存
+        if: always() && steps.mozc.outputs.cache-hit != 'true' && steps.bazel.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bazel_disk_cache
+          key: ${{ steps.bazel.outputs.cache-primary-key }}
+      - name: APK のビルド
+        run: ./gradlew :app:assembleDebug
+      - name: APK が権限を要求しないこと
+        run: scripts/check_no_permissions.sh "$APK"
+      - name: APK に必要なものが入っていること
+        run: |
+          files=$(unzip -Z1 "$APK")
+          for f in lib/arm64-v8a/libmozc.so lib/arm64-v8a/libhitoiki_ai.so \
+            assets/mozc.data assets/nagamochi-v1-stage2-Q5_K_M.gguf; do
+            grep -Fxq "$f" <<<"$files" || { echo "APK に $f がない" >&2; exit 1; }
+          done
+          ls -l "$APK"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hitoiki-debug-apk
+          path: ${{ env.APK }}
+          if-no-files-found: error
+          retention-days: 7

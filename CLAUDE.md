@@ -32,6 +32,8 @@ cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 
 CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi での `corrector_test`、`:app:assembleDebug` と Android lint を行う。Actions は版のタグではなくコミットのハッシュで指定する。
 
+`libmozc.so` とモデルを入れた debug の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` を変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。
+
 `corrector_test` の期待値「精度が高い」は zenz-v3.2-small の出力。nagamochi で違う結果になったら、モデルの読み込みやプロンプトの誤りなのか、モデルの差なのかを切り分けてから直す。
 
 ## 対象
