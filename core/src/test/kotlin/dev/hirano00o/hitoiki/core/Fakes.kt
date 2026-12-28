@@ -1,5 +1,17 @@
 package dev.hirano00o.hitoiki.core
 
+import org.junit.Assert.assertNotNull
+import org.junit.Assume.assumeTrue
+
+/**
+ * 外部の道具（Mozc、モデル）が要るテストの前提。なければ飛ばす。
+ * 環境変数 [requireEnv] が 1 のときは、飛ばさずに失敗させる（CI 用）。
+ */
+fun assumeAvailable(what: String, requireEnv: String, value: Any?) {
+    if (System.getenv(requireEnv) == "1") assertNotNull("${what}がない", value)
+    assumeTrue("${what}がない", value != null)
+}
+
 /** 手動で進める時計。 */
 class FakeTimer : Timer {
     private var action: (() -> Unit)? = null

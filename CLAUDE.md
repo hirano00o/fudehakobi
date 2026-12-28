@@ -30,6 +30,8 @@ cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 
 `MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。Mozc は root では動かないので、一般ユーザーで実行する。CI では `HITOIKI_REQUIRE_MOZC=1` を付け、飛ばされたら失敗にしている。
 
+`NagamochiIntegrationTest` は、それに加えて `corrector_cli` とモデルが要る（`HITOIKI_CORRECTOR_CLI`、`HITOIKI_MODEL`）。CI の `native` ジョブが動かす。
+
 CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi での `corrector_test`、`:app:assembleDebug` と Android lint を行う。Actions は版のタグではなくコミットのハッシュで指定する。
 
 `libmozc.so` とモデルを入れた debug の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` を変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。

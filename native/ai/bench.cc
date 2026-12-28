@@ -12,6 +12,7 @@
 
 #include <unistd.h>
 
+#include "case_line.h"
 #include "corrector.h"
 
 int main(int argc, char** argv) {
@@ -28,9 +29,7 @@ int main(int argc, char** argv) {
   if (!isatty(STDIN_FILENO)) {
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;
-      const size_t tab = line.find('\t');
-      cases.emplace_back(line.substr(0, tab),
-                         tab == std::string::npos ? "" : line.substr(tab + 1));
+      cases.push_back(hitoiki::ParseCaseLine(line));
     }
   }
   if (cases.empty()) {

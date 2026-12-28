@@ -22,6 +22,7 @@ tasks.test {
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }
     testLogging {
-        events("failed", "skipped")
+        // 通った件数を CI の記録で確かめられるように、成功も出す。
+        events("passed", "failed", "skipped")
     }
 }

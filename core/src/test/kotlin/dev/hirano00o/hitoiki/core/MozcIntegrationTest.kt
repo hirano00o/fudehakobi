@@ -3,8 +3,6 @@ package dev.hirano00o.hitoiki.core
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.BufferedReader
@@ -17,7 +15,7 @@ import java.nio.file.Files
  * 実際の Mozc に対して状態遷移を確かめる。
  *
  * Linux で `apt install mozc-server emacs-mozc-bin` を行うと有効になる。なければ飛ばす。
- * 環境変数 `HITOIKI_REQUIRE_MOZC=1` を付けると、飛ばさずに失敗させる（CI 用）。
+ * 環境変数 `HITOIKI_REQUIRE_MOZC=1` を付けると、飛ばさずに失敗させる（[assumeAvailable]）。
  * Mozc は root では動かないので、一般ユーザーで実行すること。
  */
 class MozcIntegrationTest {
@@ -29,8 +27,7 @@ class MozcIntegrationTest {
 
     @Before fun setUp() {
         val e = MozcHelperEngine.start()
-        if (System.getenv("HITOIKI_REQUIRE_MOZC") == "1") assertNotNull("mozc_emacs_helper を起動できない", e)
-        assumeTrue("mozc_emacs_helper がない", e != null)
+        assumeAvailable("mozc_emacs_helper", MozcHelperEngine.REQUIRE_ENV, e)
         engine = e
         c = LiveConversionController(e!!, corrector, feedback, timer)
     }
@@ -150,6 +147,8 @@ class MozcHelperEngine private constructor(
     }
 
     companion object {
+        const val REQUIRE_ENV = "HITOIKI_REQUIRE_MOZC"
+
         fun start(): MozcHelperEngine? {
             // Mozc は学習で候補の順位を変える。利用者の設定に影響されず、影響も与えないように、毎回空のホームで動かす。
             val home = Files.createTempDirectory("hitoiki-mozc").toFile()

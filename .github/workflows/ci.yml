@@ -77,6 +77,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
       - name: モデルのキャッシュ
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -87,7 +92,7 @@ jobs:
       - name: ビルド
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ninja-build
+          sudo apt-get install -y --no-install-recommends ninja-build mozc-server emacs-mozc-bin
           cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
           cmake --build build/ai
       # 2 CPU のランナーで、スレッド数を 3 以上にすると変換が時間切れになった（docs/status.md）。
@@ -97,6 +102,13 @@ jobs:
           threads=$(nproc)
           ./build/ai/corrector_test "$MODEL" "$threads"
           ./build/ai/ai_bench "$MODEL" "$threads" 3 </dev/null 2>/dev/null
+      - name: 変換制御・Mozc・モデルをつないだテスト
+        env:
+          HITOIKI_REQUIRE_MOZC: 1
+          HITOIKI_REQUIRE_MODEL: 1
+          HITOIKI_CORRECTOR_CLI: ${{ github.workspace }}/build/ai/corrector_cli
+          HITOIKI_MODEL: ${{ github.workspace }}/${{ env.MODEL }}
+        run: ./gradlew :core:test --configure-on-demand --tests '*NagamochiIntegrationTest'
 
   app:
     runs-on: ubuntu-24.04

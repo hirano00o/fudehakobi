@@ -56,4 +56,7 @@ target_link_libraries(ai_bench PRIVATE hitoiki_corrector hitoiki_warnings)
 if(NOT ANDROID)
   add_executable(corrector_test corrector_test.cc)
   target_link_libraries(corrector_test PRIVATE hitoiki_corrector hitoiki_warnings)
+
+  add_executable(corrector_cli corrector_cli.cc)
+  target_link_libraries(corrector_cli PRIVATE hitoiki_corrector hitoiki_warnings)
 endif()
