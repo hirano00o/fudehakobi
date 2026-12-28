@@ -11,6 +11,12 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 - Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug` と `:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
 - できた debug の APK が権限を 1 つも要求しないこと
 
+`.github/workflows/apk.yml` が確かめるもの（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` を変えたとき）。
+
+- `scripts/build_mozc.sh` による、固定した版の Mozc の `libmozc.so`（arm64-v8a）と `mozc.data` のビルド
+- それらとモデルを入れた debug の APK のビルド。APK に `libmozc.so`、`libhitoiki_ai.so`、`mozc.data`、モデルが入っていて、権限を要求しないこと。APK は約 115 MB（成果物の zip は約 94 MB）
+  - キャッシュがないとき、全体で約 25 分かかった。キャッシュがあるときは約 4 分半
+
 手元で一度確かめたもの。
 
 - `native/ai` の変換、取り消し、時間切れ。モデルは zenz-v3.2-small（Q5_K_M）
@@ -22,8 +28,8 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 - **nagamochi を組み込んだ通し動作**（変換制御 + Mozc + nagamochi）。確かめたのは `corrector_test` と `ai_bench` の単体だけ
 - **Pixel 9 系での推論速度**
 - **4 スレッドでの動作**（`LocalCorrector.kt` の仮の値）。CI の環境（2 CPU）では、4 スレッドで全部の変換が時間切れになり、3 スレッドでは計測が 60 秒以内に終わらなかった。1 と 2 では起きない。スレッド数が CPU 数を超えたためと見ているが、ほかの原因は除外できていない
-- `libmozc.so` のビルド、それを入れた APK のビルド、macOS での各スクリプト
-- 固定した版の Mozc での動作（テストに使ったのは 2.28）
+- macOS での各スクリプト
+- 固定した版の Mozc での動作。ビルドはできたが、動かしてはいない（テストに使ったのは 2.28）
 - 実機での動作全般
 
 ## 次の作業
@@ -31,13 +37,13 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 1. `scripts/bench_on_device.sh` で速度を測り、結果をこのファイルに書く。スレッド数と時間切れ（`LocalCorrector.kt`、いまは仮に 4 と 250 ms）を決める
    - 判断の目安: 読み 10 文字前後の p50 が 250 ms を超えるなら、小さいモデルを検討する
    - スレッド数が多すぎると、遅くなるのではなく時間切れになる（上の「未確認」）。使える CPU 数を超えない値にする
-2. `scripts/build_mozc.sh` を通し、`libmozc.so` を入れた APK を作る
-3. 実機で確認する
+2. 実機で確認する。APK は、GitHub の Actions で「APK」を手動実行すると、成果物 `hitoiki-debug-apk` として 7 日間残る
+   - CI の APK は実行のたびに違う鍵で署名される。前の APK の上には入れられないので、先にアンインストールする（学習内容は消える）
    - Ctrl+Space がシステムに横取りされないか。横取りされるなら、代わりのキーを利用者に確認してから `KeyMapper.isToggle` を変える
    - 物理キーボードの接続中に、画面下の候補欄が出るか
    - Chrome、Gmail、Slack、Termux で、入力・確定・カーソル移動・画面回転
    - 速く打ったときに文字が抜けたり、二重に確定されたりしないか
-4. 数日使い、公開するか決める
+3. 数日使い、公開するか決める
 
 ## 公開するときに必要なこと
 
