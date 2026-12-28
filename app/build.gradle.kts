@@ -22,6 +22,8 @@ android {
                 targets += "hitoiki_ai"
                 // debug ビルドでも推論部分は最適化する。最適化なしでは実用にならないほど遅い。
                 arguments += "-DCMAKE_BUILD_TYPE=Release"
+                // CI では警告をエラーにする。手元では、NDK の版による警告の差でビルドを止めない。
+                if (System.getenv("CI") == "true") arguments += "-DHITOIKI_WARNINGS_AS_ERRORS=ON"
             }
         }
     }
