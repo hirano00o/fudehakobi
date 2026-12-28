@@ -18,10 +18,14 @@ expected=$(keytool -list -keystore "$keystore" -storepass:env HITOIKI_DEBUG_KEYS
 
 apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
 [[ -n "$apksigner" ]] || { echo "apksigner がない" >&2; exit 1; }
-actual=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' | normalize)
+# 署名者の行の書き方は apksigner の版や署名の方式で変わるので、署名者の証明書の行をすべて拾う。
+# 署名者が複数いる場合や鍵が違う場合は、キーストアの指紋 1 つと一致しない。
+certs=$("$apksigner" verify --print-certs "$apk")
+actual=$(sed -n 's/^Signer .*certificate SHA-256 digest: *//p' <<<"$certs" | normalize | sort -u)
 
 if [[ "$actual" != "$expected" ]]; then
-  echo "APK の署名がキーストアの鍵と違う（APK: ${actual:-なし}、キーストア: $expected）" >&2
+  echo "APK の署名がキーストアの鍵と違う（キーストア: $expected）。apksigner の出力:" >&2
+  echo "$certs" >&2
   exit 1
 fi
 echo "署名の証明書（SHA-256）: $actual"
