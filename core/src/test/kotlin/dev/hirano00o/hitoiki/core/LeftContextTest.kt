@@ -26,6 +26,16 @@ class LeftContextTest {
         cleaned("雑誌", "来月の\uFFFD雑誌")
     }
 
+    @Test fun 上限より長ければ入力位置に近い側だけを残す() {
+        val tail = "あ".repeat(LeftContext.MAX_LENGTH)
+        cleaned(tail, "い$tail")
+        cleaned(tail, tail)
+        // 絵文字が上限の位置をまたぐと、後ろ半分だけが残るので絵文字ごと落とす。
+        val shorter = "あ".repeat(LeftContext.MAX_LENGTH - 1)
+        cleaned(shorter, "😀$shorter")
+        cleaned("😀" + shorter.drop(1), "い😀" + shorter.drop(1))
+    }
+
     /** リッチテキストの画像やチップ（U+FFFC）と、行・段落の区切り（U+2028、U+2029）。 */
     @Test fun 埋め込みオブジェクトと行や段落の区切りは境界にする() {
         cleaned("雑誌", "来月の\uFFFC雑誌")

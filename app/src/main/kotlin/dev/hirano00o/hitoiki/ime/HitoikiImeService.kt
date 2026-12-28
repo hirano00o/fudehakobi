@@ -217,11 +217,11 @@ class HitoikiImeService : InputMethodService() {
     }
 
     private fun captureContext() =
-        updateContext(currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString().orEmpty())
+        updateContext(currentInputConnection?.getTextBeforeCursor(LeftContext.MAX_LENGTH, 0)?.toString().orEmpty())
 
     /** 改行やタブなどの境界より前は、別の行や欄なので文脈に使わない。 */
     private fun updateContext(text: String) {
-        leftContext = LeftContext.clean(text.takeLast(CONTEXT_LENGTH))
+        leftContext = LeftContext.clean(text)
         engine?.precedingText = leftContext
     }
 
@@ -298,7 +298,6 @@ class HitoikiImeService : InputMethodService() {
     }
 
     private companion object {
-        const val CONTEXT_LENGTH = 40
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }

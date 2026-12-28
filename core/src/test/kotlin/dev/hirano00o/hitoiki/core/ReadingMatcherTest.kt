@@ -38,6 +38,7 @@ class ReadingMatcherTest {
         assertFalse(CorrectionValidator.accept("かんじ", "漢\n字"))
         assertFalse(CorrectionValidator.accept("かんじ", "漢\u2028字"))
         assertFalse(CorrectionValidator.accept("かんじ", "漢\uFFFC字"))
+        assertFalse(CorrectionValidator.accept("かんじ", "漢\uD83D字"))
         assertFalse(CorrectionValidator.accept("かんじ", "漢".repeat(20)))
         assertTrue(CorrectionValidator.accept("かんじ", "漢字"))
     }

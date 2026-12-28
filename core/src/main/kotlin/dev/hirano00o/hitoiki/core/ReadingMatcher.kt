@@ -51,6 +51,6 @@ object CorrectionValidator {
     fun accept(reading: String, output: String): Boolean =
         output.isNotBlank() &&
             output.length <= reading.length + 8 &&
-            output.none(::isUnsafeForModel) &&
+            output.lastNonTextIndex() < 0 &&
             ReadingMatcher.matches(reading, output)
 }
