@@ -1,0 +1,27 @@
+package dev.hirano00o.hitoiki.settings
+
+import android.content.Context
+import android.content.SharedPreferences
+
+class Settings(context: Context) {
+    private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
+    var liveConversion: Boolean by bool("live_conversion", true)
+    var correction: Boolean by bool("correction", true)
+    var learning: Boolean by bool("learning", true)
+    var fullWidthSpace: Boolean by bool("full_width_space", true)
+
+    var liveDelayMs: Int
+        get() = prefs.getInt("live_delay_ms", 200)
+        set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()
+
+    private fun bool(key: String, default: Boolean) = object : kotlin.properties.ReadWriteProperty<Settings, Boolean> {
+        override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getBoolean(key, default)
+        override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) =
+            prefs.edit().putBoolean(key, value).apply()
+    }
+
+    companion object {
+        const val FEEDBACK_FILE = "feedback.tsv"
+    }
+}

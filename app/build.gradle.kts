@@ -1,0 +1,61 @@
+import com.google.protobuf.gradle.id
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.protobuf)
+}
+
+android {
+    namespace = "dev.hirano00o.hitoiki"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "dev.hirano00o.hitoiki"
+        minSdk = 30
+        targetSdk = 35
+        versionCode = 1
+        versionName = "0.1.0"
+        ndk { abiFilters += "arm64-v8a" }
+        externalNativeBuild {
+            cmake {
+                targets += "hitoiki_ai"
+                // debug ビルドでも推論部分は最適化する。最適化なしでは実用にならないほど遅い。
+                arguments += "-DCMAKE_BUILD_TYPE=Release"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake { path = file("../native/ai/CMakeLists.txt") }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlin {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+
+    androidResources {
+        noCompress += listOf("gguf", "data")
+    }
+}
+
+protobuf {
+    protoc { artifact = libs.protobuf.protoc.get().toString() }
+    generateProtoTasks {
+        all().configureEach {
+            builtins { id("java") { option("lite") } }
+        }
+    }
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(libs.protobuf.javalite)
+}

@@ -1,0 +1,203 @@
+package dev.hirano00o.hitoiki.mozc
+
+import android.content.Context
+import android.util.Log
+import com.google.android.apps.inputmethod.libs.mozc.session.MozcJni
+import dev.hirano00o.hitoiki.Assets
+import dev.hirano00o.hitoiki.core.Candidate
+import dev.hirano00o.hitoiki.core.ConversionEngine
+import dev.hirano00o.hitoiki.core.EngineOutput
+import dev.hirano00o.hitoiki.core.ImeKey
+import dev.hirano00o.hitoiki.core.Segment
+import dev.hirano00o.hitoiki.core.SpecialKey
+import java.io.File
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Command
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Input
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.KeyEvent
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Output
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Preedit
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.SessionCommand
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.UserHistoryData
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoConfig.Config
+import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Context as MozcContext
+
+/** 本家 Mozc（無改造の libmozc.so）を呼ぶ。1 スレッドから使う。 */
+class MozcEngine private constructor() : ConversionEngine {
+    private var sessionId = 0L
+
+    /** 入力を始める位置の直前にある文字列。語のつながりの評価に使われる。 */
+    var precedingText: String = ""
+
+    /** false のとき、Mozc の学習を止める。 */
+    var learning: Boolean = true
+
+    var fullWidthSpace: Boolean = true
+        set(value) {
+            if (field == value) return
+            field = value
+            applyConfig()
+        }
+
+    override fun sendKey(key: ImeKey): EngineOutput {
+        val event = KeyEvent.newBuilder()
+        key.char?.let { event.keyCode = it.code }
+        key.special?.let { event.specialKey = SPECIAL_KEYS.getValue(it) }
+        if (key.shift && key.special != null) event.addModifierKeys(KeyEvent.ModifierKey.SHIFT)
+        if (key.ctrl) event.addModifierKeys(KeyEvent.ModifierKey.CTRL)
+        if (key.alt) event.addModifierKeys(KeyEvent.ModifierKey.ALT)
+        return convert(evalInSession(Input.newBuilder().setType(Input.CommandType.SEND_KEY).setKey(event)))
+    }
+
+    override fun selectCandidate(id: Int): EngineOutput = convert(
+        evalInSession(
+            Input.newBuilder().setType(Input.CommandType.SEND_COMMAND).setCommand(
+                SessionCommand.newBuilder().setType(SessionCommand.CommandType.SUBMIT_CANDIDATE).setId(id)
+            )
+        )
+    )
+
+    override fun reset() {
+        if (sessionId == 0L) return
+        for (type in listOf(SessionCommand.CommandType.REVERT, SessionCommand.CommandType.RESET_CONTEXT)) {
+            evalInSession(
+                Input.newBuilder().setType(Input.CommandType.SEND_COMMAND)
+                    .setCommand(SessionCommand.newBuilder().setType(type))
+            )
+        }
+    }
+
+    override fun learn(reading: String, text: String) {
+        if (!learning) return
+        eval(
+            Input.newBuilder().setType(Input.CommandType.ADD_USER_HISTORY).setContext(context())
+                .setUserHistoryData(UserHistoryData.newBuilder().setKey(reading).setValue(text))
+        )
+    }
+
+    /** 学習内容をファイルへ書き出す。 */
+    fun sync() {
+        eval(Input.newBuilder().setType(Input.CommandType.SYNC_DATA))
+    }
+
+    fun clearHistory() {
+        eval(Input.newBuilder().setType(Input.CommandType.CLEAR_USER_HISTORY))
+        eval(Input.newBuilder().setType(Input.CommandType.CLEAR_USER_PREDICTION))
+        sync()
+    }
+
+    private fun applyConfig() {
+        val current = eval(Input.newBuilder().setType(Input.CommandType.GET_CONFIG)).config
+        val config = current.toBuilder()
+            // core の状態遷移は MS-IME キーマップを前提にしている。
+            .setSessionKeymap(Config.SessionKeymap.MSIME)
+            .setPreeditMethod(Config.PreeditMethod.ROMAN)
+            .setSpaceCharacterForm(
+                if (fullWidthSpace) Config.FundamentalCharacterForm.FUNDAMENTAL_INPUT_MODE
+                else Config.FundamentalCharacterForm.FUNDAMENTAL_HALF_WIDTH
+            )
+        eval(Input.newBuilder().setType(Input.CommandType.SET_CONFIG).setConfig(config))
+    }
+
+    private fun context(): MozcContext = MozcContext.newBuilder()
+        .setPrecedingText(precedingText)
+        .setHistoryLearningLevel(
+            if (learning) Config.HistoryLearningLevel.DEFAULT_HISTORY else Config.HistoryLearningLevel.READ_ONLY
+        )
+        .build()
+
+    private fun evalInSession(input: Input.Builder): Output {
+        ensureSession()
+        val out = eval(input.setId(sessionId).setContext(context()))
+        if (out.errorCode != Output.ErrorCode.SESSION_FAILURE) return out
+        // Mozc は古いセッションを捨てることがある。作り直して 1 回だけやり直す。
+        sessionId = 0L
+        ensureSession()
+        return eval(input.setId(sessionId))
+    }
+
+    private fun ensureSession() {
+        if (sessionId != 0L) return
+        sessionId = eval(Input.newBuilder().setType(Input.CommandType.CREATE_SESSION)).id
+    }
+
+    private fun eval(input: Input.Builder): Output {
+        val command = Command.newBuilder().setInput(input).setOutput(Output.getDefaultInstance()).build()
+        return Command.parseFrom(MozcJni.evalCommand(command.toByteArray())).output
+    }
+
+    private fun convert(out: Output): EngineOutput = EngineOutput(
+        consumed = out.consumed,
+        committed = if (out.hasResult()) out.result.value else "",
+        segments = out.preedit.segmentList.map {
+            Segment(
+                value = it.value,
+                reading = if (it.hasKey()) it.key else it.value,
+                highlighted = it.annotation == Preedit.Segment.Annotation.HIGHLIGHT,
+            )
+        },
+        cursor = toUtf16Offset(out.preedit),
+        candidates = out.candidateWindow.candidateList.map {
+            Candidate(it.id, it.value, it.annotation.description)
+        },
+        focusedCandidate = if (out.candidateWindow.hasFocusedIndex()) {
+            out.candidateWindow.candidateList.firstOrNull { it.index == out.candidateWindow.focusedIndex }?.id
+        } else {
+            null
+        },
+    )
+
+    /** Mozc のカーソルは文字（コードポイント）数。Kotlin の文字列は UTF-16 単位で数える。 */
+    private fun toUtf16Offset(preedit: Preedit): Int {
+        val text = preedit.segmentList.joinToString("") { it.value }
+        val points = text.codePointCount(0, text.length)
+        return text.offsetByCodePoints(0, preedit.cursor.coerceIn(0, points))
+    }
+
+    companion object {
+        private const val TAG = "MozcEngine"
+        private const val DATA = "mozc.data"
+        private var loaded = false
+
+        /** ネイティブライブラリか辞書がなければ null。 */
+        fun create(context: Context): MozcEngine? {
+            if (!loaded) {
+                val data = Assets.extract(context, DATA)
+                if (data == null) {
+                    Log.e(TAG, "$DATA が同梱されていない。scripts/build_mozc.sh を実行してビルドし直す")
+                    return null
+                }
+                val profile = File(context.noBackupFilesDir, "mozc").apply { mkdirs() }
+                loaded = try {
+                    MozcJni.initialize() && MozcJni.onPostLoad(profile.path, data.path)
+                } catch (e: UnsatisfiedLinkError) {
+                    Log.e(TAG, "libmozc.so を読み込めない", e)
+                    false
+                }
+                if (!loaded) return null
+            }
+            return MozcEngine().apply { applyConfig() }
+        }
+
+        private val SPECIAL_KEYS = mapOf(
+            SpecialKey.SPACE to KeyEvent.SpecialKey.SPACE,
+            SpecialKey.ENTER to KeyEvent.SpecialKey.ENTER,
+            SpecialKey.BACKSPACE to KeyEvent.SpecialKey.BACKSPACE,
+            SpecialKey.DELETE to KeyEvent.SpecialKey.DEL,
+            SpecialKey.ESCAPE to KeyEvent.SpecialKey.ESCAPE,
+            SpecialKey.TAB to KeyEvent.SpecialKey.TAB,
+            SpecialKey.LEFT to KeyEvent.SpecialKey.LEFT,
+            SpecialKey.RIGHT to KeyEvent.SpecialKey.RIGHT,
+            SpecialKey.UP to KeyEvent.SpecialKey.UP,
+            SpecialKey.DOWN to KeyEvent.SpecialKey.DOWN,
+            SpecialKey.HOME to KeyEvent.SpecialKey.HOME,
+            SpecialKey.END to KeyEvent.SpecialKey.END,
+            SpecialKey.PAGE_UP to KeyEvent.SpecialKey.PAGE_UP,
+            SpecialKey.PAGE_DOWN to KeyEvent.SpecialKey.PAGE_DOWN,
+            SpecialKey.F6 to KeyEvent.SpecialKey.F6,
+            SpecialKey.F7 to KeyEvent.SpecialKey.F7,
+            SpecialKey.F8 to KeyEvent.SpecialKey.F8,
+            SpecialKey.F9 to KeyEvent.SpecialKey.F9,
+            SpecialKey.F10 to KeyEvent.SpecialKey.F10,
+        )
+    }
+}

@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+build/
+.cxx/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.idea/
+.DS_Store
+
+# scripts/ が取得・生成するもの
+/third_party/
+/app/src/main/assets/
+/app/src/main/jniLibs/
+/app/src/main/proto/

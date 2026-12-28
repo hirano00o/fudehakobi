@@ -1,0 +1,155 @@
+package dev.hirano00o.hitoiki.core
+
+import java.io.BufferedReader
+import java.io.BufferedWriter
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * 実際の Mozc に対して状態遷移を確かめる。
+ *
+ * Linux で `apt install mozc-server emacs-mozc-bin` を行うと有効になる。なければ飛ばす。
+ * Mozc の学習で候補の順位が変わるため、使い捨てのユーザーで動かすことを勧める。
+ */
+class MozcIntegrationTest {
+    private var engine: MozcHelperEngine? = null
+    private val timer = FakeTimer()
+    private val corrector = FakeCorrector()
+    private val feedback = FeedbackStore(null)
+    private lateinit var c: LiveConversionController
+
+    @Before fun setUp() {
+        val e = MozcHelperEngine.start()
+        assumeTrue("mozc_emacs_helper がない", e != null)
+        engine = e
+        c = LiveConversionController(e!!, corrector, feedback, timer)
+    }
+
+    @After fun tearDown() {
+        engine?.close()
+    }
+
+    private fun type(s: String) = s.map { c.onKey(ImeKey.of(it)) }.last()
+    private fun press(k: SpecialKey) = c.onKey(ImeKey.of(k))
+
+    @Test fun 止まるたびに変換しながら続けて打てる() {
+        type("kyouhaii"); timer.fire()
+        assertEquals("今日はいい", c.view.text)
+        assertEquals("", type("tenki").commit)
+        assertEquals("きょうはいいてんき", c.view.text)
+        timer.fire()
+        assertEquals("今日はいい天気", c.view.text)
+        type("desu"); timer.fire()
+        assertEquals("きょうはいいてんきです", corrector.requests.last().reading)
+        assertEquals("今日はいい天気です", press(SpecialKey.ENTER).commit)
+        assertEquals(Phase.IDLE, c.view.phase)
+    }
+
+    @Test fun 子音の途中では待ちnの後も続けられる() {
+        type("kyouhak")
+        assertFalse(timer.pending)
+        type("a")
+        assertEquals("きょうはか", c.view.text)
+        type("nn"); timer.fire()
+        type("ji")
+        assertEquals("きょうはかんじ", c.view.text)
+    }
+
+    @Test fun BackspaceとESCで読みに戻る() {
+        type("kyouha"); timer.fire()
+        assertEquals("きょう", press(SpecialKey.BACKSPACE).view.text)
+        timer.fire()
+        assertEquals(Phase.LIVE, c.view.phase)
+        assertEquals("きょう", press(SpecialKey.ESCAPE).view.text)
+        assertEquals("きょう", press(SpecialKey.ENTER).commit)
+    }
+
+    @Test fun 補正を採用してもMozcに入力が残らない() {
+        type("ninorimasu"); timer.fire()
+        val mozcText = c.view.text
+        val ai = if (mozcText == "に載ります") "に乗ります" else "に載ります"
+        c.onCorrection(corrector.requests.last().id, ai)
+        assertEquals(ai, press(SpecialKey.ENTER).commit)
+        assertEquals("か", type("ka").view.text)
+    }
+
+    @Test fun Spaceで候補を選んでから次を打つと確定する() {
+        type("kyouha"); timer.fire()
+        val r = press(SpecialKey.SPACE)
+        assertEquals(Phase.SELECTING, r.view.phase)
+        val chosen = r.view.text
+        val next = type("i")
+        assertEquals(chosen, next.commit)
+        assertEquals("い", next.view.text)
+    }
+
+    @Test fun 未入力のEnterとBackspaceはアプリへ渡す() {
+        assertFalse(press(SpecialKey.ENTER).consumed)
+        assertFalse(press(SpecialKey.BACKSPACE).consumed)
+    }
+}
+
+/** Emacs 用の補助プロセス経由で Mozc を呼ぶ。 */
+class MozcHelperEngine private constructor(
+    private val process: Process,
+    private val input: BufferedWriter,
+    private val output: BufferedReader,
+) : ConversionEngine {
+    private var eventId = 0
+    private val session: String
+
+    init {
+        output.readLine()
+        session = Regex("""emacs-session-id \. (\d+)""").find(call("CreateSession"))!!.groupValues[1]
+    }
+
+    private fun call(command: String): String {
+        input.write("(${eventId++} $command)\n")
+        input.flush()
+        return checkNotNull(output.readLine()) { "Mozc が応答しない" }
+    }
+
+    override fun sendKey(key: ImeKey): EngineOutput {
+        val name = key.char?.code?.toString() ?: key.special!!.name.lowercase()
+        val modifiers = listOfNotNull("shift".takeIf { key.shift }, "ctrl".takeIf { key.ctrl }, "alt".takeIf { key.alt })
+        return parse(call("SendKey $session " + (listOf(name) + modifiers).joinToString(" ")))
+    }
+
+    override fun selectCandidate(id: Int): EngineOutput = error("未対応")
+
+    override fun reset() {
+        repeat(2) { sendKey(ImeKey.of(SpecialKey.ESCAPE)) }
+    }
+
+    fun close() {
+        process.destroy()
+    }
+
+    private fun parse(s: String): EngineOutput {
+        val preedit = s.substringAfter("(preedit ", "").substringBefore("(status ").substringBefore("(candidates ")
+        val segments = Regex("""\(annotation \. (\w+)\)\(value \. "([^"]*)"\)\(value-length \. \d+\)(?:\(key \. "([^"]*)"\))?""")
+            .findAll(preedit)
+            .map { Segment(it.groupValues[2], it.groupValues[3].ifEmpty { it.groupValues[2] }, it.groupValues[1] == "highlight") }
+            .toList()
+        val result = s.substringAfter("(result ", "").substringBefore("(preedit ")
+        return EngineOutput(
+            consumed = "(consumed . t)" in s,
+            committed = Regex("""\(value \. "([^"]*)"\)""").find(result)?.groupValues?.get(1).orEmpty(),
+            segments = segments,
+            cursor = Regex("""\(cursor \. (\d+)\)""").find(preedit)?.groupValues?.get(1)?.toInt() ?: 0,
+        )
+    }
+
+    companion object {
+        fun start(): MozcHelperEngine? = try {
+            val p = ProcessBuilder("mozc_emacs_helper").redirectErrorStream(true).start()
+            MozcHelperEngine(p, p.outputStream.bufferedWriter(), p.inputStream.bufferedReader())
+        } catch (_: java.io.IOException) {
+            null
+        }
+    }
+}
