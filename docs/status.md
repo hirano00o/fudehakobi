@@ -22,7 +22,7 @@
    - 判断の目安: 読み 10 文字前後の p50 が 250 ms を超えるなら、小さいモデルを検討する
 3. `scripts/build_mozc.sh` と `./gradlew :app:assembleDebug` を通す
 4. 実機で確認する
-   - Ctrl+Space がシステムに横取りされないか。横取りされるなら `KeyMapper.isToggle` を変える
+   - Ctrl+Space がシステムに横取りされないか。横取りされるなら、代わりのキーを利用者に確認してから `KeyMapper.isToggle` を変える
    - 物理キーボードの接続中に、画面下の候補欄が出るか
    - Chrome、Gmail、Slack、Termux で、入力・確定・カーソル移動・画面回転
    - 速く打ったときに文字が抜けたり、二重に確定されたりしないか
