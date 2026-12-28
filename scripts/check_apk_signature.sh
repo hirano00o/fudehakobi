@@ -23,4 +23,6 @@ if [[ "$actual" != "$expected" ]]; then
   echo "$certs" >&2
   exit 1
 fi
+# 成功したときも出力を見せる。書式が変わったことに気づけるようにする。
+echo "$certs"
 echo "署名の証明書（SHA-256）: $actual"
