@@ -1,0 +1,287 @@
+package dev.hirano00o.hitoiki.ime
+
+import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
+import android.text.style.UnderlineSpan
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import dev.hirano00o.hitoiki.ai.LocalCorrector
+import dev.hirano00o.hitoiki.core.FeedbackStore
+import dev.hirano00o.hitoiki.core.KeyResult
+import dev.hirano00o.hitoiki.core.LiveConversionController
+import dev.hirano00o.hitoiki.core.Phase
+import dev.hirano00o.hitoiki.core.Timer
+import dev.hirano00o.hitoiki.core.ViewState
+import dev.hirano00o.hitoiki.mozc.MozcEngine
+import dev.hirano00o.hitoiki.settings.Settings
+import java.io.File
+
+/** 物理キーボード用の IME。変換の状態は [LiveConversionController] が持ち、ここは Android との橋渡しだけをする。 */
+class HitoikiImeService : InputMethodService() {
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var settings: Settings
+    private var engine: MozcEngine? = null
+    private var corrector: LocalCorrector? = null
+    private var controller: LiveConversionController? = null
+    private var feedback: FeedbackStore? = null
+    private var candidateView: CandidateView? = null
+
+    private var japanese = true
+
+    /** パスワード欄など、変換してはいけない欄。 */
+    private var directField = false
+
+    /** 端末エミュレーターなど、未確定文字列を表示できない欄。候補欄に代わりに出す。 */
+    private var rawField = false
+
+    private var leftContext = ""
+    private var composingShown = false
+    private var lastCandidatesStart = -1
+
+    /** onKeyDown で受け取ったキーは、対応する onKeyUp も受け取る。 */
+    private val heldKeys = HashSet<Int>()
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = Settings(this)
+        val mozc = MozcEngine.create(this) ?: return
+        engine = mozc
+        val store = FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE)).also { feedback = it }
+        val ai = LocalCorrector(this, handler) { id, text -> controller?.onCorrection(id, text) }.also { corrector = it }
+        controller = LiveConversionController(
+            engine = mozc,
+            corrector = ai,
+            feedback = store,
+            timer = HandlerTimer(handler),
+            leftContext = { leftContext },
+            onAsyncUpdate = { render("", it) },
+        )
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        engine?.sync()
+        corrector?.close()
+        super.onDestroy()
+    }
+
+    override fun onEvaluateFullscreenMode() = false
+
+    override fun onCreateCandidatesView(): View =
+        CandidateView(this) { id -> controller?.let { handle(it.onCandidate(id)) } }.also { candidateView = it }
+
+    /** 物理キーボードがないときの画面。フリック入力は未実装なので、別の IME へ切り替えられるようにする。 */
+    override fun onCreateInputView(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        setPadding(pad, pad, pad, pad * 2)
+        addView(TextView(context).apply {
+            text = if (engine == null) "Mozc を読み込めませんでした" else "物理キーボードを接続してください"
+        })
+        addView(Button(context).apply {
+            text = "ほかのキーボードに切り替える"
+            setOnClickListener { if (!switchToPreviousInputMethod()) requestShowInputMethodPicker() }
+        })
+    }
+
+    private fun requestShowInputMethodPicker() {
+        getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+    }
+
+    override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        controller?.reset()
+        composingShown = false
+        lastCandidatesStart = -1
+        heldKeys.clear()
+        setCandidatesViewShown(false)
+
+        val type = attribute.inputType
+        val variation = type and InputType.TYPE_MASK_VARIATION
+        val password = when (type and InputType.TYPE_MASK_CLASS) {
+            InputType.TYPE_CLASS_TEXT -> variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> true
+            else -> false
+        }
+        directField = password
+        rawField = type == InputType.TYPE_NULL ||
+            (type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+
+        val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
+        val learning = settings.learning && !private
+        engine?.learning = learning
+        engine?.fullWidthSpace = settings.fullWidthSpace
+        controller?.let {
+            it.config = it.config.copy(
+                liveConversion = settings.liveConversion,
+                liveDelayMs = settings.liveDelayMs.toLong(),
+                correction = settings.correction,
+                learning = learning,
+            )
+        }
+    }
+
+    override fun onFinishInput() {
+        controller?.reset()
+        composingShown = false
+        super.onFinishInput()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val c = controller
+        if (c == null || directField) return super.onKeyDown(keyCode, event)
+        if (KeyMapper.isToggle(event)) {
+            if (event.repeatCount == 0) toggle(c)
+            heldKeys += keyCode
+            return true
+        }
+        if (!japanese) return super.onKeyDown(keyCode, event)
+        val key = KeyMapper.map(event) ?: return super.onKeyDown(keyCode, event)
+        // 未入力のときのショートカットは、すべてアプリに任せる。
+        if (c.isIdle && (key.ctrl || key.alt)) return super.onKeyDown(keyCode, event)
+
+        if (c.isIdle) captureContext()
+        val result = c.onKey(key)
+        handle(result)
+        if (!result.consumed) return super.onKeyDown(keyCode, event)
+        heldKeys += keyCode
+        return true
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int,
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        lastCandidatesStart = candidatesStart
+        val c = controller ?: return
+        if (c.isIdle || rawField) return
+        if (candidatesStart >= 0) {
+            if (newSelStart < candidatesStart || newSelStart > candidatesEnd) dropComposition(c)
+        } else {
+            // 直前の確定の通知が遅れて届くことがある。少し待っても戻らなければ、アプリが未確定文字列を消したとみなす。
+            handler.removeCallbacks(checkComposition)
+            handler.postDelayed(checkComposition, 150)
+        }
+    }
+
+    private val checkComposition = Runnable {
+        val c = controller
+        if (c != null && !c.isIdle && composingShown && lastCandidatesStart < 0) dropComposition(c)
+    }
+
+    /** 画面に出ている文字はそのまま残し、変換だけをやめる。 */
+    private fun dropComposition(c: LiveConversionController) {
+        currentInputConnection?.finishComposingText()
+        composingShown = false
+        c.reset()
+        updateStrip(ViewState())
+    }
+
+    private fun toggle(c: LiveConversionController) {
+        val text = c.commitDisplayed()
+        japanese = !japanese
+        render(text, ViewState())
+        // 切り替えた結果が分かるように、少しの間だけ状態を出す。
+        setCandidatesViewShown(true)
+        candidateView?.show(ViewState(), japanese, null)
+        handler.postDelayed({ if (c.isIdle) setCandidatesViewShown(false) }, 800)
+    }
+
+    private fun captureContext() {
+        leftContext = currentInputConnection?.getTextBeforeCursor(CONTEXT_LENGTH, 0)
+            ?.toString()?.substringAfterLast('\n').orEmpty()
+        engine?.precedingText = leftContext
+    }
+
+    private fun handle(result: KeyResult) = render(result.commit, result.view)
+
+    private fun render(commit: String, state: ViewState) {
+        val ic = currentInputConnection
+        if (ic != null) {
+            ic.beginBatchEdit()
+            if (commit.isNotEmpty()) {
+                ic.commitText(commit, 1)
+                composingShown = false
+                leftContext = (leftContext + commit).takeLast(CONTEXT_LENGTH)
+                engine?.precedingText = leftContext
+            }
+            if (!rawField) {
+                if (state.segments.isNotEmpty()) {
+                    ic.setComposingText(decorate(state), 1)
+                    composingShown = true
+                } else if (composingShown) {
+                    ic.setComposingText("", 1)
+                    ic.finishComposingText()
+                    composingShown = false
+                }
+            }
+            ic.endBatchEdit()
+        }
+        updateStrip(state)
+    }
+
+    private fun updateStrip(state: ViewState) {
+        val visible = state.phase != Phase.IDLE &&
+            (rawField || state.candidates.isNotEmpty() || state.corrected)
+        setCandidatesViewShown(visible)
+        if (visible) candidateView?.show(state, japanese, if (rawField) state.text else null)
+    }
+
+    private fun decorate(state: ViewState): CharSequence {
+        val s = SpannableString(state.text)
+        if (s.isEmpty()) return s
+        s.setSpan(UnderlineSpan(), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (state.corrected) {
+            s.setSpan(BackgroundColorSpan(CORRECTED_COLOR), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        var start = 0
+        for (segment in state.segments) {
+            val end = start + segment.value.length
+            if (segment.highlighted) {
+                s.setSpan(BackgroundColorSpan(FOCUS_COLOR), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            start = end
+        }
+        // 途中にあるカーソルは、次の文字に色を付けて示す。
+        if (state.phase == Phase.COMPOSING && state.cursor < s.length) {
+            s.setSpan(BackgroundColorSpan(FOCUS_COLOR), state.cursor, state.cursor + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        return s
+    }
+
+    private class HandlerTimer(private val handler: Handler) : Timer {
+        private var scheduled: Runnable? = null
+
+        override fun schedule(delayMs: Long, action: () -> Unit) {
+            cancel()
+            scheduled = Runnable { scheduled = null; action() }.also { handler.postDelayed(it, delayMs) }
+        }
+
+        override fun cancel() {
+            scheduled?.let(handler::removeCallbacks)
+            scheduled = null
+        }
+    }
+
+    private companion object {
+        const val CONTEXT_LENGTH = 40
+        const val FOCUS_COLOR = 0x553F7FFF
+        const val CORRECTED_COLOR = 0x33338D85
+    }
+}

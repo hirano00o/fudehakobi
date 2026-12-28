@@ -1,0 +1,37 @@
+# ひといき（hitoiki）
+
+Android 向けの日本語 IME。最初に `docs/status.md`（何が未確認か、次に何をするか）と `docs/design.md`（なぜこの構成か）を読むこと。
+
+## 守ること
+
+- `AndroidManifest.xml` に `uses-permission` を足さない。特に `INTERNET`。localhost の通信にも必要になるので、推論はプロセス内で行う
+- 入力内容（読み、変換結果、左文脈）をログに出さない
+- Mozc は改造しない。必要に見えたら、先に理由と代替案を示して確認を取る
+- Mozkey と zinna-IME のコードを写さない
+- `core` に Android の API を持ち込まない。変換の振る舞いを変えるときは、先に `core` のテストを書く
+- 確認していないことを「動く」と書かない。確認したら `docs/status.md` を更新する
+- 不明点は推測で埋めず、質問する
+
+## コマンド
+
+```bash
+scripts/fetch_deps.sh                      # 依存物の取得（SKIP_MODEL=1 でモデルを省く）
+scripts/build_mozc.sh                      # libmozc.so と mozc.data
+./gradlew :core:test                       # 状態機械のテスト
+./gradlew :app:assembleDebug
+ANDROID_NDK_HOME=... scripts/bench_on_device.sh   # 端末での推論速度
+
+# 推論部分のテスト（ホスト上）
+cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
+./build/ai/corrector_test app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf
+./build/ai/ai_bench app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf 4 10 </dev/null
+```
+
+`MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。
+
+`corrector_test` の期待値「精度が高い」は zenz-v3.2-small の出力。nagamochi で違う結果になったら、モデルの読み込みやプロンプトの誤りなのか、モデルの差なのかを切り分けてから直す。
+
+## 対象
+
+- 端末: Pixel 9 系（arm64-v8a のみ）
+- 入力: US 配列の物理キーボード、ローマ字入力。フリック入力は公開を決めてから作る
