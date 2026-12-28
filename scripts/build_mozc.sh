@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 本家 Mozc から libmozc.so と辞書データを作り、app に置く。bazelisk と Python 3.12 以上が必要。
+# 引数は bazelisk build にそのまま渡す（CI でのキャッシュの指定など）。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -16,11 +17,15 @@ esac
 # Mozc が指定する版の Android NDK（約 1 GB）もここで取得される。
 python3 build_tools/update_deps.py --noqt
 
-bazelisk build package --config oss_android --config release_build
+# アプリは arm64-v8a だけを対象にするので、ほかの ABI（package に含まれる）は作らない。
+android=(//android/jni:mozc.arm64 --config oss_android --config release_build "$@")
+bazelisk build "${android[@]}"
+lib=$(bazelisk cquery "${android[@]}" --output=files)
+[[ -f "$lib" ]] || { echo "libmozc.so の場所を特定できない: $lib" >&2; exit 1; }
 # 辞書はホスト側の道具で作るため、Android 向けとは別に実行する。
-bazelisk build //data_manager/oss:mozc.data --config "$HOST" --config release_build
+bazelisk build //data_manager/oss:mozc.data --config "$HOST" --config release_build "$@"
 
 mkdir -p "$ROOT/app/src/main/jniLibs/arm64-v8a" "$ROOT/app/src/main/assets"
-unzip -o -j bazel-bin/android/jni/native_libs.zip '*arm64-v8a/libmozc.so' -d "$ROOT/app/src/main/jniLibs/arm64-v8a"
+install -m 644 "$lib" "$ROOT/app/src/main/jniLibs/arm64-v8a/libmozc.so"
 install -m 644 bazel-bin/data_manager/oss/mozc.data "$ROOT/app/src/main/assets/mozc.data"
 echo "完了"
