@@ -29,5 +29,5 @@ object LeftContext {
      * 推論側は、制御文字や私用領域の文字が入った左文脈を丸ごと捨てる。タブや改行の前は別の欄や行なので、
      * 入力位置に近い側だけを文脈として使う。長さで切ると絵文字の後ろ半分だけが残ることがあり、それも切れ目になる。
      */
-    fun clean(context: String): String = context.takeLast(MAX_LENGTH).let { it.substring(it.lastNonTextIndex() + 1) }
+    fun from(context: String): String = context.takeLast(MAX_LENGTH).let { it.substring(it.lastNonTextIndex() + 1) }
 }

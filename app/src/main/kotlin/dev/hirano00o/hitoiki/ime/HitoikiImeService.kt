@@ -221,7 +221,7 @@ class HitoikiImeService : InputMethodService() {
 
     /** 改行やタブなどの境界より前は、別の行や欄なので文脈に使わない。 */
     private fun updateContext(text: String) {
-        leftContext = LeftContext.clean(text)
+        leftContext = LeftContext.from(text)
         engine?.precedingText = leftContext
     }
 

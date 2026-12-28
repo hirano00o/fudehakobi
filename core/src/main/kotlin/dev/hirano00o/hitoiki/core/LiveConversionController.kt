@@ -223,7 +223,7 @@ class LiveConversionController(
         }
         val id = ++requestId
         pendingId = id
-        corrector.request(CorrectionRequest(id, reading, LeftContext.clean(leftContext())))
+        corrector.request(CorrectionRequest(id, reading, LeftContext.from(leftContext())))
     }
 
     private fun showCorrection(text: String): Boolean {
