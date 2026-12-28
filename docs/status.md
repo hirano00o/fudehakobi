@@ -8,6 +8,8 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 - `native/ai` の変換、取り消し、時間切れ（`corrector_test`）。モデルは **nagamochi v1 Stage 2（Q5_K_M、RWKV-7）**、スレッド数は CPU 数と同じ 2。期待値「精度が高い」は zenz-v3.2-small と同じだった
   - 変換例: 「駅前からバス」の後の「ニノリマス」は「に乗ります」、「この記事は来月の雑誌」の後では「に載ります」
   - 参考: この CI の環境で、読み 10 文字前後の p50 は 60〜130 ms（実行ごとに揺れる）。端末の速度の目安にはならない
+- 変換制御・Mozc 2.28・nagamochi をつないだ通しの動作（`NagamochiIntegrationTest`）。「この記事は来月の雑誌」の後の「にのります」が、Mozc の「に乗ります」から「に載ります」に変わり、Enter でそれが確定する。「駅前からバス」の後では補正が出ない
+  - モデルはテスト用のコマンド（`corrector_cli`）経由で呼ぶ。アプリの経路（`LocalCorrector`、JNI、`HitoikiImeService`）は通らない
 - Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug` と `:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
 - できた debug の APK が権限を 1 つも要求しないこと
 
@@ -25,7 +27,7 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 
 ## 未確認
 
-- **nagamochi を組み込んだ通し動作**（変換制御 + Mozc + nagamochi）。確かめたのは `corrector_test` と `ai_bench` の単体だけ
+- **アプリの中での AI 補正**（`LocalCorrector`、JNI、時間切れ 250 ms）。変換制御・Mozc・nagamochi の組み合わせは、ホスト上のテストで確かめただけ
 - **Pixel 9 系での推論速度**
 - **4 スレッドでの動作**（`LocalCorrector.kt` の仮の値）。CI の環境（2 CPU）では、4 スレッドで全部の変換が時間切れになり、3 スレッドでは計測が 60 秒以内に終わらなかった。1 と 2 では起きない。スレッド数が CPU 数を超えたためと見ているが、ほかの原因は除外できていない
 - macOS での各スクリプト
