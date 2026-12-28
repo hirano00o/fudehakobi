@@ -46,11 +46,25 @@ object ReadingMatcher {
     private fun isLiteral(c: Char) = c in 'ぁ'..'ゖ' || c in LITERALS
 }
 
+/** モデルとのやり取りに混ぜてはいけない文字。制御文字、私用領域（モデルの区切り文字を含む）、置換文字。 */
+private fun isUnsafeForModel(c: Char) = c.isISOControl() || c in '\uE000'..'\uF8FF' || c == '\uFFFD'
+
 /** AI 出力を画面に出してよいか。 */
 object CorrectionValidator {
     fun accept(reading: String, output: String): Boolean =
         output.isNotBlank() &&
             output.length <= reading.length + 8 &&
-            output.none { it.isISOControl() || it in '\uE000'..'\uF8FF' || it == '\uFFFD' } &&
+            output.none(::isUnsafeForModel) &&
             ReadingMatcher.matches(reading, output)
+}
+
+/** AI に渡す左文脈。 */
+object LeftContext {
+    /**
+     * 最後の制御文字や区切り文字より後だけを残す。
+     *
+     * 推論側は、これらの文字が入った左文脈を丸ごと捨てる。タブや改行の前は別の欄や行なので、
+     * 入力位置に近い側だけを文脈として使う。
+     */
+    fun clean(context: String): String = context.substring(context.indexOfLast(::isUnsafeForModel) + 1)
 }
