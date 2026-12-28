@@ -1,0 +1,22 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+indent_size = 4
+max_line_length = 140
+ktlint_code_style = intellij_idea
+# 既存の書き方（短い宣言は 1 行、長い式は = の後で改行）を保つため、宣言を組み替える規則は使わない。
+ktlint_standard_function-signature = disabled
+ktlint_standard_class-signature = disabled
+ktlint_standard_enum-wrapping = disabled
+
+# テストは日本語の関数名と、1 行に手順を並べる書き方を使う。
+[**/src/test/**/*.kt]
+ktlint_standard_function-naming = disabled
+ktlint_standard_semicolon = disabled
+ktlint_standard_statement-wrapping = disabled

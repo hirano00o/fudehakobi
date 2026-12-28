@@ -1,5 +1,6 @@
 // 端末での速度を測る。使い方: ai_bench <model.gguf> [threads] [繰り返し]
 // 標準入力に「読み<TAB>左文脈」を 1 行ずつ渡すと、それを使う。
+// 変換できなかった回が 1 つでもあれば、終了コード 1 を返す。
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -52,13 +53,18 @@ int main(int argc, char** argv) {
 
   corrector->Convert("アタタメ", "");  // 1 回目は遅いので数えない。
   std::vector<double> all;
+  bool failed = false;
   for (const auto& [reading, context] : cases) {
     std::vector<double> times;
     std::string text = "(失敗)";
     hitoiki::CorrectionStats s;
     for (int i = 0; i < repeat; ++i) {
       const auto r = corrector->Convert(reading, context, &s);
-      if (r.has_value()) text = *r;
+      if (r.has_value()) {
+        text = *r;
+      } else {
+        failed = true;
+      }
       times.push_back(s.total_ms);
       all.push_back(s.total_ms);
     }
@@ -70,5 +76,6 @@ int main(int argc, char** argv) {
   std::sort(all.begin(), all.end());
   std::printf("全体 p50 %.1f ms / p95 %.1f ms\n", all[all.size() / 2],
               all[static_cast<size_t>(static_cast<double>(all.size() - 1) * 0.95)]);
-  return 0;
+  // 1 回でも変換できなかったら失敗にする。時間切れに気づけるようにするため。
+  return failed ? 1 : 0;
 }

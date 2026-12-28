@@ -1,11 +1,11 @@
 package dev.hirano00o.hitoiki.core
 
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class FeedbackStoreTest {
     private val file = File.createTempFile("feedback", ".tsv").also { it.delete(); it.deleteOnExit() }

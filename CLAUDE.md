@@ -19,6 +19,7 @@ scripts/fetch_deps.sh                      # 依存物の取得（SKIP_MODEL=1 �
 scripts/build_mozc.sh                      # libmozc.so と mozc.data
 ./gradlew :core:test                       # 状態機械のテスト
 ./gradlew :app:assembleDebug
+scripts/lint.sh                            # ktlint、shellcheck、actionlint、権限なしの確認（CI と同じ）
 ANDROID_NDK_HOME=... scripts/bench_on_device.sh   # 端末での推論速度
 
 # 推論部分のテスト（ホスト上）
@@ -27,7 +28,9 @@ cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 ./build/ai/ai_bench app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf 4 10 </dev/null
 ```
 
-`MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。
+`MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。Mozc は root では動かないので、一般ユーザーで実行する。CI では `HITOIKI_REQUIRE_MOZC=1` を付け、飛ばされたら失敗にしている。
+
+CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi での `corrector_test`、`:app:assembleDebug` と Android lint を行う。Actions は版のタグではなくコミットのハッシュで指定する。
 
 `corrector_test` の期待値「精度が高い」は zenz-v3.2-small の出力。nagamochi で違う結果になったら、モデルの読み込みやプロンプトの誤りなのか、モデルの差なのかを切り分けてから直す。
 

@@ -23,6 +23,7 @@ class LocalCorrector(
 
     /** 最後に頼まれた要求。古い要求は、順番が来ても実行しない。 */
     @Volatile private var latest = NONE
+
     @Volatile private var native: NativeCorrector? = null
 
     init {
@@ -66,6 +67,7 @@ class LocalCorrector(
         const val TAG = "LocalCorrector"
         const val MODEL = "nagamochi-v1-stage2-Q5_K_M.gguf"
         const val NONE = -1L
+
         /** Pixel 9 での計測前の仮の値。scripts/bench_on_device.sh の結果で決める。 */
         const val THREADS = 4
         const val TIMEOUT_MS = 250

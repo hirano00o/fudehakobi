@@ -26,44 +26,54 @@ class SettingsActivity : Activity() {
             setPadding(pad, pad, pad, pad)
         }
 
-        column.addView(button("1. ひといきを有効にする") {
-            startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
-        })
-        column.addView(button("2. ひといきに切り替える") {
-            getSystemService(InputMethodManager::class.java).showInputMethodPicker()
-        })
+        column.addView(
+            button("1. ひといきを有効にする") {
+                startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
+            },
+        )
+        column.addView(
+            button("2. ひといきに切り替える") {
+                getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            },
+        )
         column.addView(EditText(this).apply { hint = "ここで試し打ち（Ctrl+Space で日本語／英数）" })
 
         column.addView(toggle("ライブ変換", settings.liveConversion) { settings.liveConversion = it })
         val delay = TextView(this)
-        fun showDelay() { delay.text = "変換までの待ち時間: ${settings.liveDelayMs} ms" }
+        fun showDelay() {
+            delay.text = "変換までの待ち時間: ${settings.liveDelayMs} ms"
+        }
         showDelay()
         column.addView(delay)
-        column.addView(SeekBar(this).apply {
-            max = 20
-            progress = settings.liveDelayMs / 50
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                    settings.liveDelayMs = value * 50
-                    showDelay()
-                }
-                override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                override fun onStopTrackingTouch(bar: SeekBar) = Unit
-            })
-        })
+        column.addView(
+            SeekBar(this).apply {
+                max = 20
+                progress = settings.liveDelayMs / 50
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                        settings.liveDelayMs = value * 50
+                        showDelay()
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                })
+            },
+        )
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         column.addView(toggle("学習（変換履歴と AI 補正の採否）", settings.learning) { settings.learning = it })
         column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
-        setContentView(ScrollView(this).apply {
-            addView(column)
-            setOnApplyWindowInsetsListener { v: View, insets: WindowInsets ->
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                insets
-            }
-        })
+        setContentView(
+            ScrollView(this).apply {
+                addView(column)
+                setOnApplyWindowInsetsListener { v: View, insets: WindowInsets ->
+                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                    insets
+                }
+            },
+        )
     }
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {

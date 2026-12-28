@@ -2,31 +2,42 @@
 
 ## 確認済み（Linux 上）
 
+CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
+
 - `core` の単体テストと、実際の Mozc 2.28 をつないだ状態遷移のテスト
-- `native/ai` の変換、取り消し、時間切れ。モデルは **zenz-v3.2-small（Q5_K_M）**
+- `native/ai` の変換、取り消し、時間切れ（`corrector_test`）。モデルは **nagamochi v1 Stage 2（Q5_K_M、RWKV-7）**、スレッド数は CPU 数と同じ 2。期待値「精度が高い」は zenz-v3.2-small と同じだった
+  - 変換例: 「駅前からバス」の後の「ニノリマス」は「に乗ります」、「この記事は来月の雑誌」の後では「に載ります」
+  - 参考: この CI の環境で、読み 10 文字前後の p50 は 60〜130 ms（実行ごとに揺れる）。端末の速度の目安にはならない
+- Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug` と `:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
+- できた debug の APK が権限を 1 つも要求しないこと
+
+手元で一度確かめたもの。
+
+- `native/ai` の変換、取り消し、時間切れ。モデルは zenz-v3.2-small（Q5_K_M）
 - 「変換制御 + Mozc 2.28 + 上記モデル」の通し動作。例: 「この記事は来月の雑誌」の後の「にのります」が、Mozc の「に乗ります」から「に載ります」に変わる
 - `app` の Kotlin コードの型検査（Android 15 / API 35 の定義に対して）
 
 ## 未確認
 
-- **nagamochi での動作**。取得元に接続できない環境で開発したため。Zenz（GPT-2 系）と構造が違う（RWKV-7）
+- **nagamochi を組み込んだ通し動作**（変換制御 + Mozc + nagamochi）。確かめたのは `corrector_test` と `ai_bench` の単体だけ
 - **Pixel 9 系での推論速度**
-- Gradle と AGP によるビルド、`libmozc.so` のビルド、macOS での各スクリプト
+- **4 スレッドでの動作**（`LocalCorrector.kt` の仮の値）。CI の環境（2 CPU）では、4 スレッドで全部の変換が時間切れになり、3 スレッドでは計測が 60 秒以内に終わらなかった。1 と 2 では起きない。スレッド数が CPU 数を超えたためと見ているが、ほかの原因は除外できていない
+- `libmozc.so` のビルド、それを入れた APK のビルド、macOS での各スクリプト
 - 固定した版の Mozc での動作（テストに使ったのは 2.28）
 - 実機での動作全般
 
 ## 次の作業
 
-1. `scripts/fetch_deps.sh` を実行し、nagamochi で `corrector_test` を動かす（手順は CLAUDE.md）
-2. `scripts/bench_on_device.sh` で速度を測り、結果をこのファイルに書く。スレッド数と時間切れ（`LocalCorrector.kt`、いまは仮に 4 と 250 ms）を決める
+1. `scripts/bench_on_device.sh` で速度を測り、結果をこのファイルに書く。スレッド数と時間切れ（`LocalCorrector.kt`、いまは仮に 4 と 250 ms）を決める
    - 判断の目安: 読み 10 文字前後の p50 が 250 ms を超えるなら、小さいモデルを検討する
-3. `scripts/build_mozc.sh` と `./gradlew :app:assembleDebug` を通す
-4. 実機で確認する
+   - スレッド数が多すぎると、遅くなるのではなく時間切れになる（上の「未確認」）。使える CPU 数を超えない値にする
+2. `scripts/build_mozc.sh` を通し、`libmozc.so` を入れた APK を作る
+3. 実機で確認する
    - Ctrl+Space がシステムに横取りされないか。横取りされるなら、代わりのキーを利用者に確認してから `KeyMapper.isToggle` を変える
    - 物理キーボードの接続中に、画面下の候補欄が出るか
    - Chrome、Gmail、Slack、Termux で、入力・確定・カーソル移動・画面回転
    - 速く打ったときに文字が抜けたり、二重に確定されたりしないか
-5. 数日使い、公開するか決める
+4. 数日使い、公開するか決める
 
 ## 公開するときに必要なこと
 
