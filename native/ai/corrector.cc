@@ -74,16 +74,24 @@ std::unique_ptr<Corrector> Corrector::Load(const std::string& model_path,
     llama_model_free(model);
     return nullptr;
   }
-  return std::unique_ptr<Corrector>(new Corrector(model, context, options));
+  llama_batch_ext* batch = llama_batch_ext_init(context);
+  if (batch == nullptr) {
+    llama_free(context);
+    llama_model_free(model);
+    return nullptr;
+  }
+  return std::unique_ptr<Corrector>(
+      new Corrector(model, context, batch, options));
 }
 
 Corrector::Corrector(llama_model* model, llama_context* context,
-                     const CorrectorOptions& options)
-    : model_(model), context_(context), options_(options) {
+                     llama_batch_ext* batch, const CorrectorOptions& options)
+    : model_(model), context_(context), batch_(batch), options_(options) {
   llama_set_abort_callback(context_, &Corrector::AbortCallback, this);
 }
 
 Corrector::~Corrector() {
+  llama_batch_ext_free(batch_);
   llama_free(context_);
   llama_model_free(model_);
 }
@@ -96,6 +104,20 @@ bool Corrector::ShouldStop() const {
 
 bool Corrector::AbortCallback(void* self) {
   return static_cast<const Corrector*>(self)->ShouldStop();
+}
+
+bool Corrector::Decode(const int32_t* tokens, int n, int first_pos) {
+  llama_batch_ext_clear(batch_);
+  for (int i = 0; i < n; ++i) {
+    const int32_t index = llama_batch_ext_add_token(batch_, /*seq_id=*/0, tokens[i]);
+    if (index < 0) return false;
+    const llama_pos pos = first_pos + i;
+    if (!llama_batch_ext_set_pos(batch_, index, &pos)) return false;
+    if (i == n - 1 && !llama_batch_ext_set_output_logits(batch_, index, true)) {
+      return false;
+    }
+  }
+  return llama_process(context_, LLAMA_PROCESS_TYPE_DECODE, batch_) == 0;
 }
 
 std::optional<std::string> Corrector::Convert(
@@ -135,9 +157,7 @@ std::optional<std::string> Corrector::Convert(
     return r;
   };
 
-  if (llama_decode(context_, llama_batch_get_one(tokens.data(), n)) != 0) {
-    return finish(std::nullopt);
-  }
+  if (!Decode(tokens.data(), n, /*first_pos=*/0)) return finish(std::nullopt);
   local.prompt_ms = MsSince(start);
 
   const int vocab_size = llama_vocab_n_tokens(vocab);
@@ -156,9 +176,7 @@ std::optional<std::string> Corrector::Convert(
                                          /*lstrip=*/0, /*special=*/false);
     if (len < 0) return finish(std::nullopt);
     out.append(piece, len);
-    if (llama_decode(context_, llama_batch_get_one(&next, 1)) != 0) {
-      return finish(std::nullopt);
-    }
+    if (!Decode(&next, 1, /*first_pos=*/n + i)) return finish(std::nullopt);
   }
   return finish(std::nullopt);
 }
