@@ -17,5 +17,6 @@ adb shell mkdir -p "$DIR"
 adb push build/ai-android/ai_bench "$MODEL" "$DIR/"
 for threads in 1 2 3 4 6; do
   echo "== threads=$threads"
-  adb shell "cd $DIR && ./ai_bench $(basename "$MODEL") $threads 10 </dev/null 2>/dev/null"
+  adb shell "cd $DIR && ./ai_bench $(basename "$MODEL") $threads 10 </dev/null 2>/dev/null" ||
+    echo "（変換できなかった回がある）"
 done

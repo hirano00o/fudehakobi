@@ -132,13 +132,7 @@ class MozcHelperEngine private constructor(
         repeat(2) { sendKey(ImeKey.of(SpecialKey.ESCAPE)) }
     }
 
-    fun close() {
-        // 補助プロセスが起動した mozc_server は、親が終わっても残る。先に止める。
-        process.descendants().forEach { it.destroy() }
-        process.destroy()
-        process.waitFor()
-        home.deleteRecursively()
-    }
+    fun close() = stop(process, home)
 
     private fun parse(s: String): EngineOutput {
         val preedit = s.substringAfter("(preedit ", "").substringBefore("(status ").substringBefore("(candidates ")
@@ -166,13 +160,27 @@ class MozcHelperEngine private constructor(
                 put("HOME", home.path)
                 remove("XDG_CONFIG_HOME")
             }
-            return try {
-                val p = builder.start()
-                MozcHelperEngine(home, p, p.outputStream.bufferedWriter(), p.inputStream.bufferedReader())
+            val p = try {
+                builder.start()
             } catch (_: IOException) {
                 home.deleteRecursively()
-                null
+                return null
             }
+            return try {
+                MozcHelperEngine(home, p, p.outputStream.bufferedWriter(), p.inputStream.bufferedReader())
+            } catch (e: Exception) {
+                // 起動はできたが応答がおかしい（root で実行した場合など）。残さずに失敗させる。
+                stop(p, home)
+                throw e
+            }
+        }
+
+        private fun stop(process: Process, home: File) {
+            // 補助プロセスが起動した mozc_server は、親が終わっても残る。先に止める。
+            process.descendants().forEach { it.destroy() }
+            process.destroy()
+            process.waitFor()
+            home.deleteRecursively()
         }
     }
 }

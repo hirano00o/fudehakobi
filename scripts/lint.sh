@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Kotlin、シェルスクリプト、ワークフローの lint と、権限を宣言していないことの確認。
-# ktlint、shellcheck、actionlint が必要。版は .github/workflows/ci.yml に合わせる。
+# ktlint、shellcheck、actionlint が必要。ktlint と actionlint の版は .github/workflows/ci.yml に合わせる。
+# CI の shellcheck は、ランナーに入っている版を使う。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

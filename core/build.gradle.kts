@@ -18,8 +18,9 @@ dependencies {
 }
 
 tasks.test {
-    // テストの結果は環境（Mozc の有無）で変わる。条件が違う実行の結果を使い回さない。
-    inputs.property("requireMozc", providers.environmentVariable("HITOIKI_REQUIRE_MOZC").orElse(""))
+    // 結果は Gradle から見えない条件（Mozc の有無、HITOIKI_REQUIRE_MOZC）で変わるので、前の結果を使い回さない。
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
     testLogging {
         events("failed", "skipped")
     }

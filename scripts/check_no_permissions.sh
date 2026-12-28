@@ -2,6 +2,7 @@
 # 権限を 1 つも宣言していないことを確かめる。
 # 使い方: scripts/check_no_permissions.sh [APK]
 #   APK を渡すと、依存ライブラリが足した権限も含めて調べる（ANDROID_HOME が必要）。
+#   CI が調べるのは debug の APK だけ。
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
