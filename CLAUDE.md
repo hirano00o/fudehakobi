@@ -34,4 +34,5 @@ cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 ## 対象
 
 - 端末: Pixel 9 系（arm64-v8a のみ）
+- 日本語／英数の切り替え: Ctrl+Space（利用者の指定。変えるときは確認を取る）
 - 入力: US 配列の物理キーボード、ローマ字入力。フリック入力は公開を決めてから作る
