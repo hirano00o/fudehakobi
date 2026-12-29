@@ -14,3 +14,4 @@ keystore.properties
 /app/src/main/assets/
 /app/src/main/jniLibs/
 /app/src/main/proto/
+*.p12
