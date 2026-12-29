@@ -52,6 +52,22 @@ class MozcIntegrationTest {
         assertEquals(Phase.IDLE, c.view.phase)
     }
 
+    @Test fun 大文字で始めた英字の途中で止まっても空白が入らない() {
+        type("RemoteM")
+        assertFalse(timer.pending)
+        assertEquals("RemoteM", c.view.text)
+        type("ouse")
+        assertFalse(timer.pending)
+        assertEquals("RemoteMouse", c.view.text)
+        assertEquals("RemoteMouse", press(SpecialKey.ENTER).commit)
+    }
+
+    @Test fun 英字の後の数字で止まっても空白が入らない() {
+        type("Remote1")
+        assertFalse(timer.pending)
+        assertEquals("Remote1", c.view.text)
+    }
+
     @Test fun 子音の途中では待ちnの後も続けられる() {
         type("kyouhak")
         assertFalse(timer.pending)

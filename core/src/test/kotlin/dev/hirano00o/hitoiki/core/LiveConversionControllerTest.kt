@@ -134,6 +134,18 @@ class LiveConversionControllerTest {
         assertTrue(corrector.requests.isEmpty())
     }
 
+    @Test fun 読みに半角の英字がある間は自動変換しない() {
+        type("RemoteM")
+        assertFalse(timer.pending)
+        type("1")
+        assertFalse(timer.pending)
+        press(SpecialKey.ENTER)
+
+        // 数字や記号だけなら、これまでどおり変換する。
+        type("にのります1")
+        assertTrue(timer.pending)
+    }
+
     @Test fun ESCでかなに戻すとそのまま確定でき編集すると再開する() {
         type("にのります"); timer.fire()
         assertEquals("にのります", press(SpecialKey.ESCAPE).view.text)
