@@ -13,7 +13,7 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 - Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug` と `:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
 - できた debug の APK が権限を 1 つも要求しないこと
 
-`.github/workflows/apk.yml` が確かめるもの（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` を変えたとき）。
+`.github/workflows/apk.yml` が確かめるもの（手動で実行するか、`scripts/build_mozc.sh` や `scripts/fetch_deps.sh` など、このワークフローの `paths` にあるファイルを変えたとき）。
 
 - `scripts/build_mozc.sh` による、固定した版の Mozc の `libmozc.so`（arm64-v8a）と `mozc.data` のビルド
 - それらとモデルを入れた debug の APK のビルド。APK に `libmozc.so`、`libhitoiki_ai.so`、`mozc.data`、モデルが入っていて、権限を要求しないこと。APK は約 115 MB（成果物の zip は約 94 MB）
