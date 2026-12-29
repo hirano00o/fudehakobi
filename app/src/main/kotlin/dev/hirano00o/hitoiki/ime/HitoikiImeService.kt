@@ -1,5 +1,6 @@
 package dev.hirano00o.hitoiki.ime
 
+import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
@@ -38,6 +39,7 @@ class HitoikiImeService : InputMethodService() {
     private var controller: LiveConversionController? = null
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
+    private var guideView: View? = null
 
     private var japanese = true
 
@@ -83,8 +85,13 @@ class HitoikiImeService : InputMethodService() {
     override fun onCreateCandidatesView(): View =
         CandidateView(this) { id -> controller?.let { handle(it.onCandidate(id)) } }.also { candidateView = it }
 
-    /** 物理キーボードがないときの画面。フリック入力は未実装なので、別の IME へ切り替えられるようにする。 */
+    /**
+     * 物理キーボードがないときか、Mozc を読み込めなかったときの案内。
+     * フリック入力は未実装なので、別の IME へ切り替えられるようにする。
+     */
     override fun onCreateInputView(): View = LinearLayout(this).apply {
+        guideView = this
+        updateGuide()
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         val pad = (24 * resources.displayMetrics.density).toInt()
@@ -100,6 +107,17 @@ class HitoikiImeService : InputMethodService() {
                 setOnClickListener { if (!switchToPreviousInputMethod()) requestShowInputMethodPicker() }
             },
         )
+    }
+
+    /**
+     * 物理キーボードがつながっていて入力できるときは、案内を出さない。
+     *
+     * 入力ビューそのものを出さない（[onEvaluateInputViewShown] で false を返す）方法は採らない。
+     * システムが IME のウィンドウを出さなくなる。
+     */
+    private fun updateGuide() {
+        val hardKeyboard = resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS
+        guideView?.visibility = if (hardKeyboard && engine != null) View.GONE else View.VISIBLE
     }
 
     private fun requestShowInputMethodPicker() {
@@ -165,6 +183,7 @@ class HitoikiImeService : InputMethodService() {
     // 最初の入力が始まる前は、info が null で呼ばれることがある。
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        updateGuide()
         trace { "startInputView ${windowState()}" }
     }
 
