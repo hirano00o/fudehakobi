@@ -87,9 +87,12 @@ class HitoikiImeService : InputMethodService() {
      *
      * 既定では端末の設定（物理キーボードの使用中に画面キーボードを表示する）に従い、オフだと
      * [showStrip] がウィンドウを出すよう頼んでも断られる。物理キーボードの使用中、入力ビューの中身は
-     * [updateGuide] が隠す。
+     * [updateGuide] が隠す。枠組みが super の呼び出しを求めるので呼ぶが、結果は使わない。
      */
-    override fun onEvaluateInputViewShown() = true
+    override fun onEvaluateInputViewShown(): Boolean {
+        super.onEvaluateInputViewShown()
+        return true
+    }
 
     override fun onCreateCandidatesView(): View =
         CandidateView(this) { id -> controller?.let { handle(it.onCandidate(id)) } }.also { candidateView = it }
