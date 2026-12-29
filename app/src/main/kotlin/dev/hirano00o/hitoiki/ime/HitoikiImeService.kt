@@ -40,6 +40,7 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
+    private var showSelfRequested = false
 
     private var japanese = true
 
@@ -81,6 +82,18 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onEvaluateFullscreenMode() = false
+
+    /**
+     * 物理キーボードがあっても、入力ビューを出す扱いにする。
+     *
+     * 既定では端末の設定（物理キーボードの使用中に画面キーボードを表示する）に従い、オフだと
+     * [showStrip] がウィンドウを出すよう頼んでも断られる。物理キーボードの使用中、入力ビューの中身は
+     * [updateGuide] が隠す。枠組みが super の呼び出しを求めるので呼ぶが、結果は使わない。
+     */
+    override fun onEvaluateInputViewShown(): Boolean {
+        super.onEvaluateInputViewShown()
+        return true
+    }
 
     override fun onCreateCandidatesView(): View =
         CandidateView(this) { id -> controller?.let { handle(it.onCandidate(id)) } }.also { candidateView = it }
@@ -132,6 +145,7 @@ class HitoikiImeService : InputMethodService() {
         composingShown = false
         lastCandidatesStart = -1
         heldKeys.clear()
+        showSelfRequested = false
         showStrip(false)
 
         val type = attribute.inputType
@@ -186,6 +200,8 @@ class HitoikiImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         updateGuide()
+        // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
+        showSelfRequested = false
         trace { "startInputView ${windowState()}" }
     }
 
@@ -314,11 +330,22 @@ class HitoikiImeService : InputMethodService() {
      * 合わせたきり、[setCandidatesViewShown] では変わらない。候補欄を隠した状態で決まると、後から出しても
      * 親が隠れたままで見えない。[setExtractViewShown] を切り替えると枠組みが親の表示を合わせ直すので、
      * 往復させて元の値に戻す。全画面にはしないので、抽出表示そのものには影響しない。
+     *
+     * 利用者が戻る操作などで IME のウィンドウを閉じた後は、IME の側から候補欄だけを出しても画面に出ない。
+     * システムにウィンドウを出すよう頼み直す。頼むのは、入力欄ごと、閉じるたびに 1 回。変換が終わっても閉じ直さない。入力欄に入った直後と同じ状態に戻る。
      */
     private fun showStrip(shown: Boolean) {
         setCandidatesViewShown(shown)
         setExtractViewShown(false)
         setExtractViewShown(true)
+        if (isShowInputRequested) {
+            showSelfRequested = false
+        } else if (shown && !showSelfRequested) {
+            // 頼みは後から届く。届くまでの間や、通らなかったときに、打鍵のたびに頼み直さない。
+            showSelfRequested = true
+            trace { "requestShowSelf" }
+            requestShowSelf(0)
+        }
     }
 
     private fun updateStrip(state: ViewState) {
@@ -350,7 +377,7 @@ class HitoikiImeService : InputMethodService() {
         val decor = window?.window?.decorView
         val config = resources.configuration
         return "inputRequested=$isShowInputRequested inputShown=$isInputViewShown " +
-            "evaluateInput=${onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
+            "evaluateInput=${super.onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
             "window=${window?.isShowing} decorHeight=${decor?.height} " +
             "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
             "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
