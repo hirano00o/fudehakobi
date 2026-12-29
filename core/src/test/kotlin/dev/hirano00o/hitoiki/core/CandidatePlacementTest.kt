@@ -1,0 +1,38 @@
+package dev.hirano00o.hitoiki.core
+
+import dev.hirano00o.hitoiki.core.CandidatePlacement.Position
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CandidatePlacementTest {
+    private fun place(x: Int, top: Int, bottom: Int, width: Int = 300, height: Int = 100) =
+        CandidatePlacement.place(x, top, bottom, width, height, areaWidth = 1000, areaBottom = 2000, gap = 8)
+
+    @Test fun 文字のすぐ下に置く() {
+        assertEquals(Position(200, 548), place(200, 500, 540))
+    }
+
+    @Test fun 下端にちょうど収まるなら下に置く() {
+        assertEquals(Position(200, 1900), place(200, 1852, 1892))
+    }
+
+    @Test fun 下に収まらなければ上に置く() {
+        assertEquals(Position(200, 1745), place(200, 1853, 1893))
+    }
+
+    @Test fun 右にはみ出すなら左へ寄せる() {
+        assertEquals(Position(700, 548), place(900, 500, 540))
+    }
+
+    @Test fun 領域より広ければ左端に置く() {
+        assertEquals(Position(0, 548), place(200, 500, 540, width = 1200))
+    }
+
+    @Test fun 左の外にある文字には左端で合わせる() {
+        assertEquals(Position(0, 548), place(-50, 500, 540))
+    }
+
+    @Test fun 上にも収まらなければ上端に置く() {
+        assertEquals(Position(200, 0), place(200, 50, 1950, height = 100))
+    }
+}

@@ -1,0 +1,102 @@
+package dev.hirano00o.hitoiki.ime
+
+import android.content.Context
+import android.view.Gravity
+import android.view.View
+import android.view.View.MeasureSpec
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.CursorAnchorInfo
+import android.widget.PopupWindow
+import dev.hirano00o.hitoiki.core.CandidatePlacement
+import dev.hirano00o.hitoiki.core.ViewState
+
+/**
+ * 候補欄を、入力中の文字の近くに浮かせて出す。
+ *
+ * 位置は、アプリが知らせるカーソルの情報（[CursorAnchorInfo]）から決める。知らせないアプリでは出せないので、
+ * 呼び出し側が画面下部の候補欄を使う。
+ */
+internal class FloatingCandidates(context: Context, onSelect: (Int) -> Unit) {
+    private data class Anchor(val x: Int, val top: Int, val bottom: Int)
+
+    private val view = CandidateView(context, onSelect)
+    private val gap = (4 * context.resources.displayMetrics.density).toInt()
+    private val popup = PopupWindow(view, WRAP_CONTENT, WRAP_CONTENT).apply {
+        // IME のウィンドウは画面の下端にある。その外（上）に出すので、親の範囲で切り取らせない。
+        isClippingEnabled = false
+        inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+        elevation = gap.toFloat()
+    }
+    private var anchor: Anchor? = null
+    private var parent: View? = null
+
+    val hasAnchor: Boolean get() = anchor != null
+    val isShowing: Boolean get() = popup.isShowing
+
+    /** 未確定文字列の先頭、なければカーソルの位置を覚える。出ている間は追従する。 */
+    fun updateAnchor(info: CursorAnchorInfo) {
+        val bounds = info.composingTextStart.takeIf { it >= 0 }?.let { info.getCharacterBounds(it) }
+        val points = when {
+            bounds != null -> floatArrayOf(bounds.left, bounds.top, bounds.left, bounds.bottom)
+
+            !info.insertionMarkerHorizontal.isNaN() && !info.insertionMarkerBottom.isNaN() -> floatArrayOf(
+                info.insertionMarkerHorizontal,
+                info.insertionMarkerTop,
+                info.insertionMarkerHorizontal,
+                info.insertionMarkerBottom,
+            )
+
+            else -> null
+        }
+        anchor = points?.let {
+            info.matrix.mapPoints(it)
+            Anchor(it[0].toInt(), it[1].toInt(), it[3].toInt())
+        }
+        if (popup.isShowing) parent?.let(::place)
+    }
+
+    /** 入力欄が変わった。前の欄の位置は使わない。 */
+    fun clear() {
+        anchor = null
+        dismiss()
+    }
+
+    /** 出せたら true。位置が分からないか、[parent] がウィンドウに付いていなければ出さない。 */
+    fun show(parent: View, state: ViewState, japanese: Boolean, preedit: String?): Boolean {
+        if (anchor == null || parent.windowToken == null) return false
+        view.show(state, japanese, preedit)
+        this.parent = parent
+        place(parent)
+        return true
+    }
+
+    fun dismiss() {
+        parent = null
+        if (popup.isShowing) popup.dismiss()
+    }
+
+    private fun place(parent: View) {
+        val a = anchor ?: return
+        val metrics = parent.resources.displayMetrics
+        val origin = IntArray(2).also(parent::getLocationOnScreen)
+        // IME のウィンドウより上に収める。ウィンドウの位置がまだ決まっていなければ、画面の高さを使う。
+        val areaBottom = if (origin[1] > 0) origin[1] else metrics.heightPixels
+        view.measure(
+            MeasureSpec.makeMeasureSpec(metrics.widthPixels, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+        )
+        val width = view.measuredWidth
+        val height = view.measuredHeight
+        val p = CandidatePlacement.place(a.x, a.top, a.bottom, width, height, metrics.widthPixels, areaBottom, gap)
+        // 位置は、親のウィンドウの左上からの相対で渡す。
+        val x = p.x - origin[0]
+        val y = p.y - origin[1]
+        if (popup.isShowing) {
+            popup.update(x, y, width, height)
+        } else {
+            popup.width = width
+            popup.height = height
+            popup.showAtLocation(parent, Gravity.NO_GRAVITY, x, y)
+        }
+    }
+}
