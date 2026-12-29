@@ -45,7 +45,8 @@ jobs:
       - name: 依存物の取得
         run: scripts/fetch_deps.sh
       # キーにこのファイルを含めない。含めると、署名などの無関係な変更でも Mozc を作り直す。
-      # Mozc の作り方を変える引数は build_mozc.sh に書く。ここで渡すのは、出力を変えない --disk_cache だけにする。
+      # build_mozc.sh は引数を取らないので、Mozc の作り方はこのファイルからは変えられない。
+      # ランナーの画像など、キーに入らないものが変わって作り直したいときは、キーの v1 を上げる。
       - name: Mozc の成果物のキャッシュ
         id: mozc
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -53,7 +54,7 @@ jobs:
           path: |
             app/src/main/jniLibs/arm64-v8a/libmozc.so
             app/src/main/assets/mozc.data
-          key: mozc-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh') }}
+          key: mozc-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh') }}
       # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
       - name: Bazel のキャッシュの復元
         if: steps.mozc.outputs.cache-hit != 'true'
@@ -61,10 +62,12 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh') }}
+          key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh') }}
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
-        run: scripts/build_mozc.sh --disk_cache="$RUNNER_TEMP/bazel_disk_cache"
+        env:
+          BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel_disk_cache
+        run: scripts/build_mozc.sh
       - name: Bazel のキャッシュの保存
         if: always() && steps.mozc.outputs.cache-hit != 'true' && steps.bazel.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

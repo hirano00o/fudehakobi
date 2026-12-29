@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # 本家 Mozc から libmozc.so と辞書データを作り、app に置く。bazelisk と Python 3.12 以上が必要。
-# 引数は bazelisk build にそのまま渡す（CI でのキャッシュの指定など）。
+# 引数は取らない。CI のキャッシュのキーをこのファイルのハッシュにしているので、出力を変える指定はここに書く。
+# BAZEL_DISK_CACHE を設定すると、Bazel のディスクキャッシュをそこに置く（出力は変わらない）。
 set -euo pipefail
+[[ $# -eq 0 ]] || { echo "引数は取らない" >&2; exit 2; }
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 command -v bazelisk >/dev/null || { echo "bazelisk がない" >&2; exit 1; }
@@ -18,12 +20,14 @@ esac
 python3 build_tools/update_deps.py --noqt
 
 # アプリは arm64-v8a だけを対象にするので、ほかの ABI（package に含まれる）は作らない。
-android=(//android/jni:mozc.arm64 --config oss_android --config release_build "$@")
+common=(--config release_build)
+[[ -z "${BAZEL_DISK_CACHE:-}" ]] || common+=(--disk_cache="$BAZEL_DISK_CACHE")
+android=(//android/jni:mozc.arm64 --config oss_android "${common[@]}")
 bazelisk build "${android[@]}"
 lib=$(bazelisk cquery "${android[@]}" --output=files)
 [[ -f "$lib" ]] || { echo "libmozc.so の場所を特定できない: $lib" >&2; exit 1; }
 # 辞書はホスト側の道具で作るため、Android 向けとは別に実行する。
-bazelisk build //data_manager/oss:mozc.data --config "$HOST" --config release_build "$@"
+bazelisk build //data_manager/oss:mozc.data --config "$HOST" "${common[@]}"
 
 mkdir -p "$ROOT/app/src/main/jniLibs/arm64-v8a" "$ROOT/app/src/main/assets"
 install -m 644 "$lib" "$ROOT/app/src/main/jniLibs/arm64-v8a/libmozc.so"
