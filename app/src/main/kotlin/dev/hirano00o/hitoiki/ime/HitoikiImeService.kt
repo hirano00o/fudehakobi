@@ -112,7 +112,7 @@ class HitoikiImeService : InputMethodService() {
         composingShown = false
         lastCandidatesStart = -1
         heldKeys.clear()
-        setCandidatesViewShown(false)
+        showStrip(false)
 
         val type = attribute.inputType
         val variation = type and InputType.TYPE_MASK_VARIATION
@@ -246,9 +246,9 @@ class HitoikiImeService : InputMethodService() {
         japanese = !japanese
         render(text, ViewState())
         // 切り替えた結果が分かるように、少しの間だけ状態を出す。
-        setCandidatesViewShown(true)
+        showStrip(true)
         candidateView?.show(ViewState(), japanese, null)
-        handler.postDelayed({ if (c.isIdle) setCandidatesViewShown(false) }, 800)
+        handler.postDelayed({ if (c.isIdle) showStrip(false) }, 800)
     }
 
     private fun captureContext() =
@@ -286,10 +286,24 @@ class HitoikiImeService : InputMethodService() {
         updateStrip(state)
     }
 
+    /**
+     * 候補欄を出すか隠す。
+     *
+     * 候補欄の親（枠組みの fullscreenArea）の表示は、枠組みが全画面かどうかを決めたときの候補欄の状態に
+     * 合わせたきり、[setCandidatesViewShown] では変わらない。候補欄を隠した状態で決まると、後から出しても
+     * 親が隠れたままで見えない。[setExtractViewShown] を切り替えると枠組みが親の表示を合わせ直すので、
+     * 往復させて元の値に戻す。全画面にはしないので、抽出表示そのものには影響しない。
+     */
+    private fun showStrip(shown: Boolean) {
+        setCandidatesViewShown(shown)
+        setExtractViewShown(false)
+        setExtractViewShown(true)
+    }
+
     private fun updateStrip(state: ViewState) {
         val visible = state.phase != Phase.IDLE &&
             (rawField || state.candidates.isNotEmpty() || state.corrected)
-        setCandidatesViewShown(visible)
+        showStrip(visible)
         if (visible) candidateView?.show(state, japanese, if (rawField) state.text else null)
         trace {
             "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
@@ -319,6 +333,7 @@ class HitoikiImeService : InputMethodService() {
             "window=${window?.isShowing} decorHeight=${decor?.height} " +
             "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
             "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
+            "areaVisibility=${(strip?.parent?.parent as? View)?.visibility} " +
             "stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height}"
     }
 
