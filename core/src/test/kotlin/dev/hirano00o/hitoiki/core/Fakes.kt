@@ -55,6 +55,9 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
     val learned = mutableListOf<Pair<String, String>>()
     val commits = mutableListOf<String>()
 
+    /** Mozc が一時的に英数の入力へ切り替わった状態をまねる。 */
+    var alphanumeric = false
+
     override fun sendKey(key: ImeKey): EngineOutput {
         val converting = index >= 0
         key.char?.let {
@@ -120,5 +123,6 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
             else -> listOf(Segment(reading, reading))
         },
         cursor = if (index >= 0) candidates()[index].length else reading.length,
+        alphanumeric = alphanumeric,
     )
 }

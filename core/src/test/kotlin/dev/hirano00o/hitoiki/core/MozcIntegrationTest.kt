@@ -52,6 +52,32 @@ class MozcIntegrationTest {
         assertEquals(Phase.IDLE, c.view.phase)
     }
 
+    @Test fun 大文字で始めた英字の途中で止まっても空白が入らない() {
+        type("RemoteM")
+        assertFalse(timer.pending)
+        assertEquals("RemoteM", c.view.text)
+        type("ouse")
+        assertFalse(timer.pending)
+        assertEquals("RemoteMouse", c.view.text)
+        assertEquals("RemoteMouse", press(SpecialKey.ENTER).commit)
+    }
+
+    @Test fun 大文字が続いた後にかなへ戻ると自動変換する() {
+        type("PC")
+        assertFalse(timer.pending)
+        type("de")
+        assertEquals("PCで", c.view.text)
+        timer.fire()
+        assertEquals(Phase.LIVE, c.view.phase)
+        assertEquals("PCで", press(SpecialKey.ENTER).commit)
+    }
+
+    @Test fun 英字の後の数字で止まっても空白が入らない() {
+        type("Remote1")
+        assertFalse(timer.pending)
+        assertEquals("Remote1", c.view.text)
+    }
+
     @Test fun 子音の途中では待ちnの後も続けられる() {
         type("kyouhak")
         assertFalse(timer.pending)
@@ -143,6 +169,8 @@ class MozcHelperEngine private constructor(
             committed = Regex("""\(value \. "([^"]*)"\)""").find(result)?.groupValues?.get(1).orEmpty(),
             segments = segments,
             cursor = Regex("""\(cursor \. (\d+)\)""").find(preedit)?.groupValues?.get(1)?.toInt() ?: 0,
+            // 最初に出る mode が現在の入力の状態。後ろの status の中にも mode がある。
+            alphanumeric = Regex("""\(mode \. ([\w-]+)\)""").find(s)?.groupValues?.get(1) in setOf("half-ascii", "full-ascii"),
         )
     }
 
