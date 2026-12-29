@@ -196,9 +196,9 @@ class LiveConversionController(
             output.reading.length >= config.minLiveReading &&
             output.cursor == output.text.length &&
             // 子音を打っている途中では変換しない。Mozc は未確定のローマ字を全角で返す。
-            output.reading.last() !in 'ａ'..'ｚ' &&
-            // 大文字を打つと、Mozc は確定するまで半角英数の入力に切り替わる。その間の Space は変換ではなく空白になる。
-            output.reading.none { it in 'a'..'z' || it in 'A'..'Z' }
+            output.reading.last() !in 'ａ'..'ｚ' && output.reading.last() !in 'a'..'z' &&
+            // 英数の入力の間は、Space が変換ではなく空白になる。
+            !output.alphanumeric
 
     private fun startLive(requestCorrection: Boolean): Boolean {
         val before = output

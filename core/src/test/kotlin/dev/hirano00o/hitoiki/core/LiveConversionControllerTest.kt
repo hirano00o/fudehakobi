@@ -134,15 +134,14 @@ class LiveConversionControllerTest {
         assertTrue(corrector.requests.isEmpty())
     }
 
-    @Test fun 読みに半角の英字がある間は自動変換しない() {
-        type("RemoteM")
+    @Test fun 英数の入力の間は自動変換しない() {
+        engine.alphanumeric = true
+        type("にのります")
         assertFalse(timer.pending)
-        type("1")
-        assertFalse(timer.pending)
-        press(SpecialKey.ENTER)
 
-        // 数字や記号だけなら、これまでどおり変換する。
-        type("にのります1")
+        // 元の入力に戻れば、読みに英字が残っていても変換する。
+        engine.alphanumeric = false
+        type("PCで")
         assertTrue(timer.pending)
     }
 
