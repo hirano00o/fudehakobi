@@ -40,6 +40,7 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
+    private var showSelfRequested = false
 
     private var japanese = true
 
@@ -144,6 +145,7 @@ class HitoikiImeService : InputMethodService() {
         composingShown = false
         lastCandidatesStart = -1
         heldKeys.clear()
+        showSelfRequested = false
         showStrip(false)
 
         val type = attribute.inputType
@@ -328,13 +330,17 @@ class HitoikiImeService : InputMethodService() {
      * 往復させて元の値に戻す。全画面にはしないので、抽出表示そのものには影響しない。
      *
      * 利用者が戻る操作などで IME のウィンドウを閉じた後は、IME の側から候補欄だけを出しても画面に出ない。
-     * システムにウィンドウを出すよう頼み直す。変換が終わっても閉じ直さない。入力欄に入った直後と同じ状態に戻る。
+     * システムにウィンドウを出すよう頼み直す。頼むのは、入力欄ごと、閉じるたびに 1 回。変換が終わっても閉じ直さない。入力欄に入った直後と同じ状態に戻る。
      */
     private fun showStrip(shown: Boolean) {
         setCandidatesViewShown(shown)
         setExtractViewShown(false)
         setExtractViewShown(true)
-        if (shown && !isShowInputRequested) {
+        if (isShowInputRequested) {
+            showSelfRequested = false
+        } else if (shown && !showSelfRequested) {
+            // 頼みは後から届く。届くまでの間や、通らなかったときに、打鍵のたびに頼み直さない。
+            showSelfRequested = true
             trace { "requestShowSelf" }
             requestShowSelf(0)
         }
@@ -369,7 +375,7 @@ class HitoikiImeService : InputMethodService() {
         val decor = window?.window?.decorView
         val config = resources.configuration
         return "inputRequested=$isShowInputRequested inputShown=$isInputViewShown " +
-            "evaluateInput=${onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
+            "evaluateInput=${super.onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
             "window=${window?.isShowing} decorHeight=${decor?.height} " +
             "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
             "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
