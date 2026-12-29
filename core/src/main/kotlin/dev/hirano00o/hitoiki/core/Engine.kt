@@ -37,6 +37,11 @@ data class EngineOutput(
     val cursor: Int = 0,
     val candidates: List<Candidate> = emptyList(),
     val focusedCandidate: Int? = null,
+    /**
+     * 英数の入力の状態か。Mozc は大文字を打つと一時的に半角英数へ切り替わり、その間の Space は
+     * 変換ではなく空白になる。
+     */
+    val alphanumeric: Boolean = false,
 ) {
     val text: String get() = segments.joinToString("") { it.value }
     val reading: String get() = segments.joinToString("") { it.reading }

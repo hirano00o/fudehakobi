@@ -134,6 +134,17 @@ class LiveConversionControllerTest {
         assertTrue(corrector.requests.isEmpty())
     }
 
+    @Test fun 英数の入力の間は自動変換しない() {
+        engine.alphanumeric = true
+        type("にのります")
+        assertFalse(timer.pending)
+
+        // 元の入力に戻れば、読みに英字が残っていても変換する。
+        engine.alphanumeric = false
+        type("PCで")
+        assertTrue(timer.pending)
+    }
+
     @Test fun ESCでかなに戻すとそのまま確定でき編集すると再開する() {
         type("にのります"); timer.fire()
         assertEquals("にのります", press(SpecialKey.ESCAPE).view.text)
