@@ -45,6 +45,8 @@ class MozcEngine private constructor() : ConversionEngine {
         if (key.shift && key.special != null) event.addModifierKeys(KeyEvent.ModifierKey.SHIFT)
         if (key.ctrl) event.addModifierKeys(KeyEvent.ModifierKey.CTRL)
         if (key.alt) event.addModifierKeys(KeyEvent.ModifierKey.ALT)
+        // 文字のキーは種類だけを出す。どの文字かは出さない。
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "key=${key.special ?: "char"}")
         return convert(evalInSession(Input.newBuilder().setType(Input.CommandType.SEND_KEY).setKey(event)))
     }
 
@@ -134,7 +136,7 @@ class MozcEngine private constructor() : ConversionEngine {
             Log.d(
                 TAG,
                 "output segments=${out.preedit.segmentCount} window=${out.hasCandidateWindow()} " +
-                    "windowCandidates=${out.candidateWindow.candidateCount} " +
+                    "windowCandidates=${out.candidateWindow.candidateCount} category=${out.candidateWindow.category} " +
                     "allCandidates=${out.allCandidateWords.candidatesCount}",
             )
         }

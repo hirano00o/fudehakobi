@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
@@ -161,6 +162,16 @@ class HitoikiImeService : InputMethodService() {
     /** [onFinishInputView] と同じ理由で、確定しない。 */
     override fun onFinishCandidatesView(finishingInput: Boolean) = Unit
 
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        trace { "startInputView ${windowState()}" }
+    }
+
+    override fun onStartCandidatesView(info: EditorInfo, restarting: Boolean) {
+        super.onStartCandidatesView(info, restarting)
+        trace { "startCandidatesView ${windowState()}" }
+    }
+
     override fun onWindowShown() {
         super.onWindowShown()
         trace { "windowShown ${windowState()}" }
@@ -283,22 +294,31 @@ class HitoikiImeService : InputMethodService() {
             "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
                 "focused=${state.focusedCandidate != null} corrected=${state.corrected} want=$visible ${windowState()}"
         }
-        // 配置が済んだ後の状態も見る。
-        if (visible) candidateView?.post { trace { "strip after layout ${windowState()}" } }
+        // 配置が済んだ後の状態も見る。記録しないときは、処理を積まない。
+        if (visible && tracing) candidateView?.post { trace { "strip after layout ${windowState()}" } }
     }
 
     /**
      * 表示の不具合を調べるための記録。`adb shell setprop log.tag.HitoikiIme DEBUG` で有効になる。
      * 入力内容（読み、変換結果、左文脈、押したキー）は出さない。件数と表示の状態だけを出す。
+     * 行の数と時刻から、打鍵の回数と間隔は分かる。
      */
     private inline fun trace(message: () -> String) {
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, message())
+        if (tracing) Log.d(TAG, message())
     }
+
+    private val tracing get() = Log.isLoggable(TAG, Log.DEBUG)
 
     private fun windowState(): String {
         val strip = candidateView
+        val decor = window?.window?.decorView
+        val config = resources.configuration
         return "inputRequested=$isShowInputRequested inputShown=$isInputViewShown " +
-            "window=${window?.isShowing} stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height}"
+            "evaluateInput=${onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
+            "window=${window?.isShowing} decorHeight=${decor?.height} " +
+            "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
+            "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
+            "stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height}"
     }
 
     private fun decorate(state: ViewState): CharSequence {
