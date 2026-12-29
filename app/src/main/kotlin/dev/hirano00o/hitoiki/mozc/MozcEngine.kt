@@ -163,7 +163,8 @@ class MozcEngine private constructor() : ConversionEngine {
         } else {
             null
         },
-        alphanumeric = out.mode == CompositionMode.HALF_ASCII || out.mode == CompositionMode.FULL_ASCII,
+        // Output.mode は廃止予定なので、status の方を読む。値は同じ。
+        alphanumeric = out.status.mode == CompositionMode.HALF_ASCII || out.status.mode == CompositionMode.FULL_ASCII,
     )
 
     /** Mozc のカーソルは文字（コードポイント）数。Kotlin の文字列は UTF-16 単位で数える。 */

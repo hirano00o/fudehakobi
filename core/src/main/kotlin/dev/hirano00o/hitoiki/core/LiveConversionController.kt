@@ -196,7 +196,7 @@ class LiveConversionController(
             output.reading.length >= config.minLiveReading &&
             output.cursor == output.text.length &&
             // 子音を打っている途中では変換しない。Mozc は未確定のローマ字を全角で返す。
-            output.reading.last() !in 'ａ'..'ｚ' && output.reading.last() !in 'a'..'z' &&
+            output.reading.last() !in 'ａ'..'ｚ' &&
             // 英数の入力の間は、Space が変換ではなく空白になる。
             !output.alphanumeric
 
