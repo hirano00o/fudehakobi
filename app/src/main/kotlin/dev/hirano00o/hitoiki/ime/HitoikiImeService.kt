@@ -200,6 +200,8 @@ class HitoikiImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         updateGuide()
+        // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
+        showSelfRequested = false
         trace { "startInputView ${windowState()}" }
     }
 
