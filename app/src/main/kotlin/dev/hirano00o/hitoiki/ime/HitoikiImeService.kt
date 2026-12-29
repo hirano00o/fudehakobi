@@ -148,6 +148,18 @@ class HitoikiImeService : InputMethodService() {
         super.onFinishInput()
     }
 
+    /**
+     * IME のウィンドウが隠れても、変換中の文字を確定しない。
+     *
+     * 既定の実装は finishComposingText を呼ぶ。入力ビューが出ていないときは、候補欄を隠すだけで
+     * ウィンドウごと隠れるので、入力欄だけが確定され、こちらは読みを持ったままになって文字が重複する。
+     * 物理キーボードでは、ウィンドウが隠れていても入力は続く。
+     */
+    override fun onFinishInputView(finishingInput: Boolean) = Unit
+
+    /** [onFinishInputView] と同じ理由で、確定しない。 */
+    override fun onFinishCandidatesView(finishingInput: Boolean) = Unit
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
         if (c == null || directField) return super.onKeyDown(keyCode, event)
