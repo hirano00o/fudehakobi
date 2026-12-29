@@ -32,6 +32,18 @@ android {
         cmake { path = file("../native/ai/CMakeLists.txt") }
     }
 
+    // HITOIKI_DEBUG_KEYSTORE があれば、debug の APK をその鍵で署名する（.github/workflows/apk.yml）。
+    // 鍵が毎回同じなら、前の APK の上に入れられる。なければ、その環境の debug の鍵を使う。
+    System.getenv("HITOIKI_DEBUG_KEYSTORE")?.let { keystore ->
+        signingConfigs.getByName("debug") {
+            storeFile = file(keystore)
+            storeType = "pkcs12"
+            storePassword = System.getenv("HITOIKI_DEBUG_KEYSTORE_PASSWORD")
+            keyAlias = "hitoiki-debug"
+            keyPassword = storePassword
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
