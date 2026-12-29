@@ -8,9 +8,11 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.UnderlineSpan
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.LinearLayout
@@ -160,6 +162,27 @@ class HitoikiImeService : InputMethodService() {
     /** [onFinishInputView] と同じ理由で、確定しない。 */
     override fun onFinishCandidatesView(finishingInput: Boolean) = Unit
 
+    // 最初の入力が始まる前は、info が null で呼ばれることがある。
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        trace { "startInputView ${windowState()}" }
+    }
+
+    override fun onStartCandidatesView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartCandidatesView(info, restarting)
+        trace { "startCandidatesView ${windowState()}" }
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        trace { "windowShown ${windowState()}" }
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        trace { "windowHidden ${windowState()}" }
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
         if (c == null || directField) return super.onKeyDown(keyCode, event)
@@ -268,6 +291,35 @@ class HitoikiImeService : InputMethodService() {
             (rawField || state.candidates.isNotEmpty() || state.corrected)
         setCandidatesViewShown(visible)
         if (visible) candidateView?.show(state, japanese, if (rawField) state.text else null)
+        trace {
+            "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
+                "focused=${state.focusedCandidate != null} corrected=${state.corrected} want=$visible ${windowState()}"
+        }
+        // 配置が済んだ後の状態も見る。記録しないときは、処理を積まない。
+        if (visible && tracing) candidateView?.post { trace { "strip after layout ${windowState()}" } }
+    }
+
+    /**
+     * 表示の不具合を調べるための記録。`adb shell setprop log.tag.HitoikiIme DEBUG` で有効になる。
+     * 入力内容（読み、変換結果、左文脈、押したキー）は出さない。件数と表示の状態だけを出す。
+     * 行の数と時刻から、打鍵の回数と間隔は分かる。
+     */
+    private inline fun trace(message: () -> String) {
+        if (tracing) Log.d(TAG, message())
+    }
+
+    private val tracing get() = Log.isLoggable(TAG, Log.DEBUG)
+
+    private fun windowState(): String {
+        val strip = candidateView
+        val decor = window?.window?.decorView
+        val config = resources.configuration
+        return "inputRequested=$isShowInputRequested inputShown=$isInputViewShown " +
+            "evaluateInput=${onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
+            "window=${window?.isShowing} decorHeight=${decor?.height} " +
+            "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
+            "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
+            "stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height}"
     }
 
     private fun decorate(state: ViewState): CharSequence {
@@ -310,6 +362,7 @@ class HitoikiImeService : InputMethodService() {
     }
 
     private companion object {
+        const val TAG = "HitoikiIme"
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }
