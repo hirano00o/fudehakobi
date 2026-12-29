@@ -116,7 +116,9 @@ class HitoikiImeService : InputMethodService() {
      * システムが IME のウィンドウを出さなくなる。
      */
     private fun updateGuide() {
-        val hardKeyboard = resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS
+        val config = resources.configuration
+        val hardKeyboard = config.keyboard != Configuration.KEYBOARD_NOKEYS &&
+            config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
         guideView?.visibility = if (hardKeyboard && engine != null) View.GONE else View.VISIBLE
     }
 
