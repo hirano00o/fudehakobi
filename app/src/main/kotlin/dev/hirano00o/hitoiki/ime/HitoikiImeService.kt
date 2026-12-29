@@ -8,6 +8,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.UnderlineSpan
+import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -160,6 +161,16 @@ class HitoikiImeService : InputMethodService() {
     /** [onFinishInputView] と同じ理由で、確定しない。 */
     override fun onFinishCandidatesView(finishingInput: Boolean) = Unit
 
+    override fun onWindowShown() {
+        super.onWindowShown()
+        trace { "windowShown ${windowState()}" }
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        trace { "windowHidden ${windowState()}" }
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
         if (c == null || directField) return super.onKeyDown(keyCode, event)
@@ -268,6 +279,26 @@ class HitoikiImeService : InputMethodService() {
             (rawField || state.candidates.isNotEmpty() || state.corrected)
         setCandidatesViewShown(visible)
         if (visible) candidateView?.show(state, japanese, if (rawField) state.text else null)
+        trace {
+            "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
+                "focused=${state.focusedCandidate != null} corrected=${state.corrected} want=$visible ${windowState()}"
+        }
+        // 配置が済んだ後の状態も見る。
+        if (visible) candidateView?.post { trace { "strip after layout ${windowState()}" } }
+    }
+
+    /**
+     * 表示の不具合を調べるための記録。`adb shell setprop log.tag.HitoikiIme DEBUG` で有効になる。
+     * 入力内容（読み、変換結果、左文脈、押したキー）は出さない。件数と表示の状態だけを出す。
+     */
+    private inline fun trace(message: () -> String) {
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, message())
+    }
+
+    private fun windowState(): String {
+        val strip = candidateView
+        return "inputRequested=$isShowInputRequested inputShown=$isInputViewShown " +
+            "window=${window?.isShowing} stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height}"
     }
 
     private fun decorate(state: ViewState): CharSequence {
@@ -310,6 +341,7 @@ class HitoikiImeService : InputMethodService() {
     }
 
     private companion object {
+        const val TAG = "HitoikiIme"
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }
