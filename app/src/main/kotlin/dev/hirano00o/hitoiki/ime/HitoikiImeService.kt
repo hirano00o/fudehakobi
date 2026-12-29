@@ -162,12 +162,13 @@ class HitoikiImeService : InputMethodService() {
     /** [onFinishInputView] と同じ理由で、確定しない。 */
     override fun onFinishCandidatesView(finishingInput: Boolean) = Unit
 
-    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+    // 最初の入力が始まる前は、info が null で呼ばれることがある。
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         trace { "startInputView ${windowState()}" }
     }
 
-    override fun onStartCandidatesView(info: EditorInfo, restarting: Boolean) {
+    override fun onStartCandidatesView(info: EditorInfo?, restarting: Boolean) {
         super.onStartCandidatesView(info, restarting)
         trace { "startCandidatesView ${windowState()}" }
     }
