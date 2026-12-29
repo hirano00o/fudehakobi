@@ -82,6 +82,15 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onEvaluateFullscreenMode() = false
 
+    /**
+     * 物理キーボードがあっても、入力ビューを出す扱いにする。
+     *
+     * 既定では端末の設定（物理キーボードの使用中に画面キーボードを表示する）に従い、オフだと
+     * [showStrip] がウィンドウを出すよう頼んでも断られる。物理キーボードの使用中、入力ビューの中身は
+     * [updateGuide] が隠す。
+     */
+    override fun onEvaluateInputViewShown() = true
+
     override fun onCreateCandidatesView(): View =
         CandidateView(this) { id -> controller?.let { handle(it.onCandidate(id)) } }.also { candidateView = it }
 
@@ -314,11 +323,18 @@ class HitoikiImeService : InputMethodService() {
      * 合わせたきり、[setCandidatesViewShown] では変わらない。候補欄を隠した状態で決まると、後から出しても
      * 親が隠れたままで見えない。[setExtractViewShown] を切り替えると枠組みが親の表示を合わせ直すので、
      * 往復させて元の値に戻す。全画面にはしないので、抽出表示そのものには影響しない。
+     *
+     * 利用者が戻る操作などで IME のウィンドウを閉じた後は、IME の側から候補欄だけを出しても画面に出ない。
+     * システムにウィンドウを出すよう頼み直す。変換が終わっても閉じ直さない。入力欄に入った直後と同じ状態に戻る。
      */
     private fun showStrip(shown: Boolean) {
         setCandidatesViewShown(shown)
         setExtractViewShown(false)
         setExtractViewShown(true)
+        if (shown && !isShowInputRequested) {
+            trace { "requestShowSelf" }
+            requestShowSelf(0)
+        }
     }
 
     private fun updateStrip(state: ViewState) {
