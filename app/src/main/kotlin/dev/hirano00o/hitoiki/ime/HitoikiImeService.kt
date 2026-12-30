@@ -43,6 +43,8 @@ class HitoikiImeService : InputMethodService() {
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
     private var emojiPanel: EmojiPanel? = null
+    private var emojiKeyCode = 0
+    private var emojiKeyModifiers = 0
 
     /** 選んだ絵文字を「最近使った絵文字」に覚えてよい欄か。学習を止めている欄とパスワードなどの欄では覚えない。 */
     private var recordEmoji = false
@@ -215,6 +217,8 @@ class HitoikiImeService : InputMethodService() {
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        emojiKeyCode = settings.emojiKeyCode
+        emojiKeyModifiers = settings.emojiKeyModifiers
         floating?.vertical = settings.verticalCandidates
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
@@ -327,9 +331,18 @@ class HitoikiImeService : InputMethodService() {
         }
     }
 
+    /**
+     * 絵文字の一覧を出すキー。Android の絵文字キーか、設定画面で登録した組み合わせ。
+     * Clicks の絵文字キーは、Android の絵文字キーではなく、Alt と文字のキーの組み合わせで届く。
+     */
+    private fun isEmojiKey(event: KeyEvent): Boolean = event.keyCode == KeyEvent.KEYCODE_EMOJI_PICKER ||
+        (emojiKeyCode != 0 && event.keyCode == emojiKeyCode && KeyMapper.chordModifiers(event) == emojiKeyModifiers)
+
     private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // 設定画面が、絵文字の一覧を出すキーを受け取っている。こちらでは使わない。
+        if (settings.capturingEmojiKey) return super.onKeyDown(keyCode, event)
         // 絵文字の一覧は Mozc を使わないので、どの欄でも出せる。
-        if (keyCode == KeyEvent.KEYCODE_EMOJI_PICKER) {
+        if (isEmojiKey(event)) {
             if (event.repeatCount == 0) toggleEmoji()
             heldKeys += keyCode
             return true

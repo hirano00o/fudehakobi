@@ -3,6 +3,7 @@ package dev.hirano00o.hitoiki.settings
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
@@ -13,9 +14,14 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import dev.hirano00o.hitoiki.ime.KeyMapper
 
 class SettingsActivity : Activity() {
     private lateinit var settings: Settings
+    private lateinit var emojiKeyLabel: TextView
+
+    /** 絵文字の一覧を出すキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
+    private var capturedKeyCode = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +78,23 @@ class SettingsActivity : Activity() {
                 settings.verticalCandidates = it
             },
         )
+        emojiKeyLabel = TextView(this)
+        showEmojiKey()
+        column.addView(emojiKeyLabel)
+        column.addView(
+            button("絵文字の一覧を出すキーを登録する") {
+                settings.capturingEmojiKey = true
+                showEmojiKey()
+            },
+        )
+        column.addView(
+            button("絵文字の一覧を出すキーの登録を消す") {
+                settings.capturingEmojiKey = false
+                settings.emojiKeyCode = 0
+                settings.emojiKeyModifiers = 0
+                showEmojiKey()
+            },
+        )
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         setContentView(
@@ -84,6 +107,46 @@ class SettingsActivity : Activity() {
                 }
             },
         )
+    }
+
+    override fun onPause() {
+        // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
+        settings.capturingEmojiKey = false
+        showEmojiKey()
+        super.onPause()
+    }
+
+    /**
+     * 絵文字の一覧を出すキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
+     * 戻るキーは、登録せずにやめる。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP && event.keyCode == capturedKeyCode) {
+            capturedKeyCode = 0
+            return true
+        }
+        if (!settings.capturingEmojiKey || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
+            return super.dispatchKeyEvent(event)
+        }
+        settings.capturingEmojiKey = false
+        if (event.keyCode != KeyEvent.KEYCODE_BACK) {
+            settings.emojiKeyCode = event.keyCode
+            settings.emojiKeyModifiers = KeyMapper.chordModifiers(event)
+        }
+        capturedKeyCode = event.keyCode
+        showEmojiKey()
+        return true
+    }
+
+    private fun showEmojiKey() {
+        val code = settings.emojiKeyCode
+        val modifiers = settings.emojiKeyModifiers
+        val chord = (if (modifiers == 0) "" else KeyEvent.metaStateToString(modifiers) + " + ") + KeyEvent.keyCodeToString(code)
+        emojiKeyLabel.text = "絵文字の一覧を出すキー: " + when {
+            settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
+            code == 0 -> "登録なし"
+            else -> "登録済み（$chord）"
+        }
     }
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {

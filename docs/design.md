@@ -58,6 +58,10 @@ LIVE と SELECTING は Mozc から見ると同じ状態で、`LiveConversionCont
 
 Clicks のキーボードには絵文字キーがある。押すと、入力ビューの中に絵文字の一覧を出す。
 
+絵文字キーが送るものは、キーボードによって違う。Android には絵文字キー用の番号（`KEYCODE_EMOJI_PICKER`）があるが、Clicks の絵文字キーは、Alt と文字のキーの組み合わせで届く（実機の記録）。そこで、番号を決め打ちにせず、設定画面でキーを押して登録する。どのキーかを開発側が知る必要がなく、ほかのキーボードでも使える。記録にはキーの名前を出さない決まりなので、調べて決め打ちにするには、利用者に別の手段で調べてもらう必要もあった。
+
+登録の最中は、設定画面がキーを受け取れるように、IME はキーを使わずにアプリへ渡す（物理キーボードのキーは、アプリより先に IME に届く）。設定画面を離れたら、登録の受け付けをやめる。
+
 一覧は自作せず、AndroidX の絵文字ピッカー（`emoji2-emojipicker`）を使う。分類、肌の色の選択、最近使った絵文字がそろっていて、新しい絵文字への追従も版を上げるだけで済む。代わりに、AndroidX への依存が入る（core、appcompat、recyclerview など）。androidx.core は、アプリ自身の権限（`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）を 1 つ足す。Android 13 より前で使うもので、対象の端末では使われないので、`AndroidManifest.xml` で APK から取り除いている。APK に権限が載っていないことは、CI が調べる。
 
 依存物の emoji2 は、起動時に Google Play 開発者サービスから絵文字のフォントを取り込もうとする（`EmojiCompatInitializer`）。端末のフォントで足りるので、`AndroidManifest.xml` で止めている。APK に残っていないことも、CI が調べる。

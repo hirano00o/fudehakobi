@@ -17,6 +17,22 @@ class Settings(context: Context) {
     /** 入力中の文字の近くに出す候補一覧を、縦に並べる。オフなら横 1 行。画面の最下部に出すときは、いつも横 1 行。 */
     var verticalCandidates: Boolean by bool("vertical_candidates", false)
 
+    /**
+     * 絵文字の一覧を出すキー（[android.view.KeyEvent] のキーの番号）。0 なら登録なし。
+     * キーボードによって絵文字キーが送るものが違うので、設定画面で押して登録する。
+     */
+    var emojiKeyCode: Int
+        get() = prefs.getInt("emoji_key_code", 0)
+        set(v) = prefs.edit().putInt("emoji_key_code", v).apply()
+
+    /** [emojiKeyCode] と一緒に押す修飾キー（[dev.hirano00o.hitoiki.ime.KeyMapper.chordModifiers] の値）。 */
+    var emojiKeyModifiers: Int
+        get() = prefs.getInt("emoji_key_modifiers", 0)
+        set(v) = prefs.edit().putInt("emoji_key_modifiers", v).apply()
+
+    /** 設定画面が、絵文字の一覧を出すキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。 */
+    var capturingEmojiKey: Boolean by bool("capturing_emoji_key", false)
+
     var liveDelayMs: Int
         get() = prefs.getInt("live_delay_ms", 200)
         set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()

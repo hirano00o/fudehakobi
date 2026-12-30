@@ -30,6 +30,12 @@ internal object KeyMapper {
         else -> false
     }
 
+    /** キーの組み合わせを比べるための修飾キー。左右の区別と、CapsLock などの状態を落とす。 */
+    fun chordModifiers(event: KeyEvent): Int = KeyEvent.normalizeMetaState(event.metaState) and CHORD_MASK
+
+    private const val CHORD_MASK = KeyEvent.META_SHIFT_ON or KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON or
+        KeyEvent.META_META_ON or KeyEvent.META_FUNCTION_ON or KeyEvent.META_SYM_ON
+
     private val SPECIAL = mapOf(
         KeyEvent.KEYCODE_SPACE to SpecialKey.SPACE,
         KeyEvent.KEYCODE_ENTER to SpecialKey.ENTER,
