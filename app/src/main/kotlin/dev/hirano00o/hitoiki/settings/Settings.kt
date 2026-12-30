@@ -14,6 +14,9 @@ class Settings(context: Context) {
     /** 候補一覧を、入力中の文字の近くに出す。オフなら画面の最下部に出す。 */
     var floatingCandidates: Boolean by bool("floating_candidates", true)
 
+    /** 入力中の文字の近くに出す候補一覧を、縦に並べる。オフなら横 1 行。画面の最下部に出すときは、いつも横 1 行。 */
+    var verticalCandidates: Boolean by bool("vertical_candidates", false)
+
     var liveDelayMs: Int
         get() = prefs.getInt("live_delay_ms", 200)
         set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()
