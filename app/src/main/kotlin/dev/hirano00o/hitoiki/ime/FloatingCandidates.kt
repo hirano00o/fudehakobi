@@ -1,12 +1,9 @@
 package dev.hirano00o.hitoiki.ime
 
 import android.content.Context
-import android.view.Gravity
 import android.view.View
 import android.view.View.MeasureSpec
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.inputmethod.CursorAnchorInfo
-import android.widget.PopupWindow
 import dev.hirano00o.hitoiki.core.CandidatePlacement
 import dev.hirano00o.hitoiki.core.ViewState
 
@@ -32,12 +29,7 @@ internal class FloatingCandidates(private val context: Context, private val onSe
 
     /** 1 行分の高さ。[CandidateView] の行の最小の高さと同じ。 */
     private val minHeight = (CandidateView.ROW_HEIGHT_DP * context.resources.displayMetrics.density).toInt()
-    private val popup = PopupWindow(view, WRAP_CONTENT, WRAP_CONTENT).apply {
-        // IME のウィンドウは画面の下端にある。その外（上）に出すので、親の範囲で切り取らせない。
-        isClippingEnabled = false
-        inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
-        elevation = gap.toFloat()
-    }
+    private val popup = ImePopup.create(view, gap.toFloat())
     private var anchor: Anchor? = null
     private var parent: View? = null
 
@@ -108,9 +100,8 @@ internal class FloatingCandidates(private val context: Context, private val onSe
     private fun place(parent: View): Boolean {
         val a = anchor ?: return false
         val metrics = parent.resources.displayMetrics
-        val origin = IntArray(2).also(parent::getLocationOnScreen)
-        // IME のウィンドウより上に収める。ウィンドウの位置がまだ決まっていなければ、画面の高さを使う。
-        val areaBottom = if (origin[1] > 0) origin[1] else metrics.heightPixels
+        val origin = ImePopup.origin(parent)
+        val areaBottom = ImePopup.areaBottom(parent, origin)
         val maxHeight = CandidatePlacement.maxHeight(a.top, a.bottom, areaBottom, gap)
         if (maxHeight < minHeight) return false
         view.measure(
@@ -121,16 +112,7 @@ internal class FloatingCandidates(private val context: Context, private val onSe
         val width = view.measuredWidth
         val height = view.measuredHeight
         val p = CandidatePlacement.place(a.x, a.top, a.bottom, width, height, metrics.widthPixels, areaBottom, gap)
-        // 位置は、親のウィンドウの左上からの相対で渡す。
-        val x = p.x - origin[0]
-        val y = p.y - origin[1]
-        if (popup.isShowing) {
-            popup.update(x, y, width, height)
-        } else {
-            popup.width = width
-            popup.height = height
-            popup.showAtLocation(parent, Gravity.NO_GRAVITY, x, y)
-        }
+        with(ImePopup) { popup.placeOnScreen(parent, origin, p.x, p.y, width, height) }
         return true
     }
 }
