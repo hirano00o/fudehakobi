@@ -59,5 +59,3 @@ LIVE と SELECTING は Mozc から見ると同じ状態で、`LiveConversionCont
 Clicks のキーボードには絵文字キーがある。押すと、入力ビューの中に絵文字の一覧を出す。
 
 一覧は自作せず、AndroidX の絵文字ピッカー（`emoji2-emojipicker`）を使う。分類、肌の色の選択、最近使った絵文字がそろっていて、新しい絵文字への追従も版を上げるだけで済む。代わりに、AndroidX への依存が入る。権限は増えない（CI が APK を調べる）。
-
-依存物の emoji2 は、起動時に Google Play 開発者サービスから絵文字のフォントを取り込もうとする。端末のフォントで足りるので、`AndroidManifest.xml` で止めている。

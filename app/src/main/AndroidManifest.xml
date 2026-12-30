@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- uses-permission は 1 つも宣言しない。INTERNET を足すと「入力内容が端末の外に出ない」という前提が崩れる。 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -32,18 +31,5 @@
             </intent-filter>
         </activity>
 
-        <!--
-            絵文字ピッカーの依存物（emoji2）は、起動時に Google Play 開発者サービスから絵文字のフォントを
-            取り込もうとする。端末のフォントで足りるので、止める。
-        -->
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false"
-            tools:node="merge">
-            <meta-data
-                android:name="androidx.emoji2.text.EmojiCompatInitializer"
-                tools:node="remove" />
-        </provider>
     </application>
 </manifest>
