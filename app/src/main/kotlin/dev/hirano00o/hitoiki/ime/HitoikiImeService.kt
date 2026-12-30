@@ -56,6 +56,9 @@ class HitoikiImeService : InputMethodService() {
     /** 端末エミュレーターなど、未確定文字列を表示できない欄。候補欄に代わりに出す。 */
     private var rawField = false
 
+    /** パスワードなどの欄。見えるパスワードの欄を含む。キーの記録を出さない。 */
+    private var secretField = false
+
     private var leftContext = ""
     private var composingShown = false
     private var lastCandidatesStart = -1
@@ -176,8 +179,14 @@ class HitoikiImeService : InputMethodService() {
         val visiblePassword = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         rawField = type == InputType.TYPE_NULL || visiblePassword
+        secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        // 欄の種類は、アプリが決めた値で、入力内容ではない。
+        trace {
+            "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +
+                "direct=$directField raw=$rawField"
+        }
         if (floatingEnabled) {
             val accepted = currentInputConnection?.requestCursorUpdates(
                 InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
@@ -253,6 +262,30 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val wasJapanese = japanese
+        val consumed = handleKeyDown(keyCode, event)
+        traceKey("keyDown", event, wasJapanese, consumed)
+        return consumed
+    }
+
+    /**
+     * 受け取ったキーの記録。パスワードなどの欄では出さない（行の数から長さが分かる）。
+     *
+     * 文字のキーは、修飾キーと一緒でも `char` とだけ出す。Shift と CapsLock は、大文字か小文字かが
+     * 分かるので出さない。
+     */
+    private fun traceKey(what: String, event: KeyEvent, wasJapanese: Boolean, consumed: Boolean) {
+        if (secretField) return
+        trace {
+            val key = if (event.isPrintingKey) "char" else KeyEvent.keyCodeToString(event.keyCode)
+            val modifiers = event.metaState and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_CAPS_LOCK_ON or META_CAP_LOCKED).inv()
+            "$what key=$key modifiers=0x${modifiers.toString(16)} repeat=${event.repeatCount} " +
+                "source=0x${event.source.toString(16)} device=${event.deviceId} flags=0x${event.flags.toString(16)} " +
+                "japanese=$wasJapanese raw=$rawField consumed=$consumed"
+        }
+    }
+
+    private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
         if (c == null || directField) return super.onKeyDown(keyCode, event)
         if (KeyMapper.isToggle(event)) {
@@ -273,8 +306,11 @@ class HitoikiImeService : InputMethodService() {
         return true
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
-        if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        val consumed = if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+        traceKey("keyUp", event, japanese, consumed)
+        return consumed
+    }
 
     override fun onUpdateSelection(
         oldSelStart: Int,
@@ -406,7 +442,8 @@ class HitoikiImeService : InputMethodService() {
 
     /**
      * 表示の不具合を調べるための記録。`adb shell setprop log.tag.HitoikiIme DEBUG` で有効になる。
-     * 入力内容（読み、変換結果、左文脈、押したキー）は出さない。件数と表示の状態だけを出す。
+     * 入力内容（読み、変換結果、左文脈、どの文字のキーを押したか）は出さない。件数、表示の状態、欄の種類、
+     * 文字以外のキーの名前（ENTER、矢印、修飾キーなど）を出す。
      * 行の数と時刻から、打鍵の回数と間隔は分かる。
      */
     private inline fun trace(message: () -> String) {
@@ -470,6 +507,9 @@ class HitoikiImeService : InputMethodService() {
 
     private companion object {
         const val TAG = "HitoikiIme"
+
+        /** KeyEvent の公開されていない META_CAP_LOCKED。大文字か小文字かが分かるので、記録から除く。 */
+        const val META_CAP_LOCKED = 0x100
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }
