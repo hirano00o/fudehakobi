@@ -43,6 +43,13 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
+    private val emojiPanelLazy = lazy { EmojiPanel(this, { recordEmoji }, ::pickEmoji) }
+    private val emojiPanel by emojiPanelLazy
+    private var emojiKeyCode = 0
+    private var emojiKeyModifiers = 0
+
+    /** 選んだ絵文字を「最近使った絵文字」に覚えてよい欄か。学習を止めている欄とパスワードなどの欄では覚えない。 */
+    private var recordEmoji = false
     private var floating: FloatingCandidates? = null
 
     /** 候補欄を、入力中の文字の近くに出す設定か。入力欄を選んだときに読む。 */
@@ -51,6 +58,9 @@ class HitoikiImeService : InputMethodService() {
 
     /** 入力欄とのつながりを通して送ったキー（Enter、Backspace、Delete）。離したときも同じ道で送る。 */
     private val sentKeys = mutableSetOf<Int>()
+
+    /** 絵文字キーを押したが、IME のウィンドウが閉じていた。開いたら絵文字の一覧を出す。 */
+    private var pendingEmoji = false
 
     /** 入力の種類がない欄（ターミナルなど）。 */
     private var noInputType = false
@@ -94,6 +104,7 @@ class HitoikiImeService : InputMethodService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         floating?.dismiss()
+        if (emojiPanelLazy.isInitialized()) emojiPanel.hide()
         engine?.sync()
         corrector?.close()
         super.onDestroy()
@@ -157,6 +168,36 @@ class HitoikiImeService : InputMethodService() {
         guideView?.visibility = if (hardKeyboard && engine != null) View.GONE else View.VISIBLE
     }
 
+    /**
+     * 絵文字の一覧を出し入れする。一覧は IME のウィンドウに付けて浮かせるので、ウィンドウが閉じていれば
+     * 出すよう頼み、開いたときに出す（[showPendingEmoji]）。
+     */
+    private fun toggleEmoji() {
+        if (emojiPanel.isOpen) {
+            emojiPanel.hide()
+        } else {
+            pendingEmoji = !showEmoji()
+            if (pendingEmoji) requestShowSelf(0)
+        }
+        trace { "emoji shown=${emojiPanel.isOpen} pending=$pendingEmoji ${windowState()}" }
+    }
+
+    /** 出せたら true。IME のウィンドウが出ていなければ出せない。 */
+    private fun showEmoji(): Boolean {
+        val decor = window?.window?.decorView
+        return decor != null && isShowInputRequested && window?.isShowing == true && emojiPanel.show(decor)
+    }
+
+    /** 絵文字キーを押したときに IME のウィンドウが閉じていた。開いたので出す。 */
+    private fun showPendingEmoji() {
+        if (pendingEmoji && showEmoji()) pendingEmoji = false
+    }
+
+    /** 変換中の文字があれば先に確定し、続けて絵文字を入れる。 */
+    private fun pickEmoji(emoji: String) {
+        render((controller?.commitDisplayed() ?: "") + emoji, ViewState())
+    }
+
     private fun requestShowInputMethodPicker() {
         getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
     }
@@ -190,6 +231,10 @@ class HitoikiImeService : InputMethodService() {
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        // 前の欄で頼んだまま出せなかった絵文字の一覧を、後から出さない。同じ欄の入力のやり直しでは残す。
+        if (!restarting) pendingEmoji = false
+        emojiKeyCode = settings.emojiKeyCode
+        emojiKeyModifiers = settings.emojiKeyModifiers
         floating?.vertical = settings.verticalCandidates
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
@@ -205,6 +250,7 @@ class HitoikiImeService : InputMethodService() {
 
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val learning = settings.learning && !private
+        recordEmoji = learning && !secretField
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
         controller?.let {
@@ -219,6 +265,7 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         floating?.recreateView()
+        emojiPanel.reset()
         super.onConfigurationChanged(newConfig)
     }
 
@@ -251,6 +298,7 @@ class HitoikiImeService : InputMethodService() {
         updateGuide()
         // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
         showSelfRequested = false
+        showPendingEmoji()
         trace { "startInputView ${windowState()}" }
     }
 
@@ -261,12 +309,15 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        showPendingEmoji()
         trace { "windowShown ${windowState()}" }
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
         floating?.dismiss()
+        emojiPanel.hide()
+        pendingEmoji = false
         trace { "windowHidden ${windowState()}" }
     }
 
@@ -294,7 +345,22 @@ class HitoikiImeService : InputMethodService() {
         }
     }
 
+    /**
+     * 絵文字の一覧を出すキー。Android の絵文字キーか、設定画面で登録した組み合わせ。
+     * Clicks の絵文字キーは、Android の絵文字キーではなく、Alt と文字のキーの組み合わせで届く。
+     */
+    private fun isEmojiKey(event: KeyEvent): Boolean = event.keyCode == KeyEvent.KEYCODE_EMOJI_PICKER ||
+        (emojiKeyCode != 0 && event.keyCode == emojiKeyCode && KeyMapper.chordModifiers(event) == emojiKeyModifiers)
+
     private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // 設定画面が、絵文字の一覧を出すキーを受け取っている。こちらでは使わない。
+        if (Settings.capturingEmojiKey) return super.onKeyDown(keyCode, event)
+        // 絵文字の一覧は Mozc を使わないので、どの欄でも出せる。
+        if (isEmojiKey(event)) {
+            if (event.repeatCount == 0) toggleEmoji()
+            heldKeys += keyCode
+            return true
+        }
         val c = controller
         if (c == null || directField) return passToApp(keyCode, event)
         if (KeyMapper.isToggle(event)) {
