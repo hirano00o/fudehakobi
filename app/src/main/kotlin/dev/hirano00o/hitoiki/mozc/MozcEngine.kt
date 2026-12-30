@@ -94,6 +94,9 @@ class MozcEngine private constructor() : ConversionEngine {
             // core の状態遷移は MS-IME キーマップを前提にしている。
             .setSessionKeymap(Config.SessionKeymap.MSIME)
             .setPreeditMethod(Config.PreeditMethod.ROMAN)
+            // 絵文字への変換は、Android 向けの Mozc では既定でオフ。顔文字は既定でオンだが、合わせて明示する。
+            .setUseEmojiConversion(true)
+            .setUseEmoticonConversion(true)
             .setSpaceCharacterForm(
                 if (fullWidthSpace) {
                     Config.FundamentalCharacterForm.FUNDAMENTAL_INPUT_MODE
