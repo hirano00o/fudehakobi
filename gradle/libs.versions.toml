@@ -4,7 +4,7 @@ kotlin = "2.1.0"
 protobuf = "4.28.3"
 protobufPlugin = "0.9.4"
 junit = "4.13.2"
-emojipicker = "1.5.0"
+emojipicker = "1.7.0"
 
 [libraries]
 androidx-emojipicker = { module = "androidx.emoji2:emoji2-emojipicker", version.ref = "emojipicker" }
