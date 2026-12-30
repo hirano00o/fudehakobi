@@ -60,10 +60,13 @@ internal class FloatingCandidates(private val context: Context, private val onSe
 
             else -> null
         }
-        anchor = points?.let {
-            info.matrix.mapPoints(it)
-            Anchor(it[0].toInt(), it[1].toInt(), it[3].toInt())
+        if (points == null) {
+            // 位置のない知らせ。出ている間は、覚えていた位置に出したままにする。
+            if (!popup.isShowing) anchor = null
+            return
         }
+        info.matrix.mapPoints(points)
+        anchor = Anchor(points[0].toInt(), points[1].toInt(), points[3].toInt())
         // 置けなくなったら閉じる。次に候補欄を出すときに、画面の最下部に切り替わる。
         if (popup.isShowing && parent?.let(::place) != true) dismiss()
     }
