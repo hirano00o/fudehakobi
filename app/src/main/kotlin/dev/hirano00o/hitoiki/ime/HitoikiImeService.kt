@@ -49,18 +49,7 @@ class HitoikiImeService : InputMethodService() {
     private var floatingEnabled = false
     private var showSelfRequested = false
 
-    /** 入力欄が、Enter に動作（送信、完了、検索など）を割り当てている。 */
-    private var enterAction = false
-
-    /**
-     * 動作を実行した Enter。離したときのキーをアプリに渡さない。
-     *
-     * 「次へ」の動作では、離す前に入力欄が移る。[heldKeys] は入力欄が変わると空にするので、別に持つ。
-     * 離したキーが移った先の欄に届くと、その欄がさらに次へ移ってしまう。
-     */
-    private val actedEnter = mutableSetOf<Int>()
-
-    /** 入力欄とのつながりを通して送ったキー（Backspace、Delete）。離したときも同じ道で送る。 */
+    /** 入力欄とのつながりを通して送ったキー（Enter、Backspace、Delete）。離したときも同じ道で送る。 */
     private val sentKeys = mutableSetOf<Int>()
 
     /** 入力の種類がない欄（ターミナルなど）。 */
@@ -201,15 +190,11 @@ class HitoikiImeService : InputMethodService() {
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
-        val action = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
-        enterAction = type != InputType.TYPE_NULL &&
-            action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE &&
-            attribute.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION == 0
         floating?.vertical = settings.verticalCandidates
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
             "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +
-                "direct=$directField raw=$rawField enterAction=$enterAction"
+                "direct=$directField raw=$rawField"
         }
         if (floatingEnabled) {
             val accepted = currentInputConnection?.requestCursorUpdates(
@@ -333,45 +318,23 @@ class HitoikiImeService : InputMethodService() {
     /**
      * こちらで使わなかったキーを、アプリに渡す。
      *
-     * Enter だけは、入力欄が動作（送信、完了、検索など）を指定していれば、その動作を実行する。
-     * ソフトキーボードの Enter と同じ扱い（[sendKeyChar] の改行と同じ）。キーをそのまま渡すと、
-     * 動作を受け取る作りのアプリで Enter として扱われない。
-     *
-     * 動作を指定していない欄では、これまでどおりキーを渡す。複数行の欄（Enter に動作を割り当てない
-     * 指定がある）、動作が「なし」か未指定の欄、入力の種類がない欄（ターミナルなど）が当たる。
+     * Enter、Backspace、Delete は、入力欄とのつながりを通して送る（[KeyRoute]）。送れなければ、キーのまま渡す。
+     * Enter に割り当てられた動作（送信、完了、検索など）を IME の側で実行する方法は採らない。キーの Enter を
+     * 自分で受けて処理するアプリ（ブラウザのページ内検索で、Enter で次へ進むなど）で、Enter が効かなくなる。
      */
     private fun passToApp(keyCode: Int, event: KeyEvent): Boolean {
-        if (event.repeatCount == 0) {
-            // 前の Enter を離したキーが届かなかった。残しておくと、次に渡した Enter を離したキーを消してしまう。
-            actedEnter -= keyCode
-        } else if (keyCode in actedEnter) {
-            // 動作を実行した Enter を押したまま。「次へ」で移った先の欄に、繰り返しのキーを渡さない。
-            return true
-        }
-        val route = KeyRoute.of(
-            KeyMapper.special(keyCode),
-            modified = !event.hasNoModifiers(),
-            enterAction = enterAction,
-            typed = !noInputType,
-            // sendDefaultEditorAction は、つながっていなくても true を返す。先に見る。
-            connected = currentInputConnection != null,
-        )
-        val handled = when (route) {
-            KeyRoute.ACTION -> sendDefaultEditorAction(true).also { if (it) actedEnter += keyCode }
-
-            // 届いたキーをそのまま送るので、修飾キーと繰り返しは伝わる。
-            KeyRoute.CONNECTION -> (currentInputConnection?.sendKeyEvent(event) == true).also { if (it) sentKeys += keyCode }
-
-            KeyRoute.RAW -> false
-        }
+        val route = KeyRoute.of(KeyMapper.special(keyCode), typed = !noInputType, connected = currentInputConnection != null)
+        // 届いたキーをそのまま送るので、修飾キーと繰り返しは伝わる。
+        val sent = route == KeyRoute.CONNECTION && currentInputConnection?.sendKeyEvent(event) == true
+        if (sent) sentKeys += keyCode
         // パスワードなどの欄では、キーの記録（[traceKey]）と同じく出さない。削除の回数が分かってしまう。
-        if (route != KeyRoute.RAW && !secretField) trace { "pass route=$route handled=$handled" }
-        return handled || super.onKeyDown(keyCode, event)
+        if (route != KeyRoute.RAW && !secretField) trace { "pass route=$route sent=$sent" }
+        return sent || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         val consumed = when {
-            heldKeys.remove(keyCode) || actedEnter.remove(keyCode) -> true
+            heldKeys.remove(keyCode) -> true
 
             // 押したときにつながりを通して送ったキー。離したときも同じ道で送る。入力欄が変わっていても送る
             // （押したままの扱いにならないように）。送れなければ、キーのまま渡す。
