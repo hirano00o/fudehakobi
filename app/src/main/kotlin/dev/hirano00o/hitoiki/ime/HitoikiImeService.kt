@@ -42,11 +42,15 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
+    private var emojiPanel: EmojiPanel? = null
     private var floating: FloatingCandidates? = null
 
     /** 候補欄を、入力中の文字の近くに出す設定か。入力欄を選んだときに読む。 */
     private var floatingEnabled = false
     private var showSelfRequested = false
+
+    /** 絵文字キーを押したが、入力ビューがまだない。作られたら絵文字の一覧を出す。 */
+    private var pendingEmoji = false
 
     private var japanese = true
 
@@ -118,6 +122,12 @@ class HitoikiImeService : InputMethodService() {
      * フリック入力は未実装なので、別の IME へ切り替えられるようにする。
      */
     override fun onCreateInputView(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        addView(createGuide())
+        addView(EmojiPanel(context, ::pickEmoji).also { emojiPanel = it })
+    }
+
+    private fun createGuide(): View = LinearLayout(this).apply {
         guideView = this
         updateGuide()
         orientation = LinearLayout.VERTICAL
@@ -148,6 +158,26 @@ class HitoikiImeService : InputMethodService() {
         val hardKeyboard = config.keyboard != Configuration.KEYBOARD_NOKEYS &&
             config.hardKeyboardHidden != Configuration.HARDKEYBOARDHIDDEN_YES
         guideView?.visibility = if (hardKeyboard && engine != null) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * 絵文字の一覧を出し入れする。IME のウィンドウが閉じていれば、出すよう頼む。
+     */
+    private fun toggleEmoji() {
+        val panel = emojiPanel
+        if (panel?.isShown == true) {
+            panel.hide()
+        } else {
+            // 入力ビューは、ウィンドウを出すときに作られる。まだなければ、先に頼む。
+            if (!isShowInputRequested || panel == null) requestShowSelf(0)
+            pendingEmoji = emojiPanel?.show() != true
+        }
+        trace { "emoji shown=${emojiPanel?.isShown} pending=$pendingEmoji ${windowState()}" }
+    }
+
+    /** 変換中の文字があれば先に確定し、続けて絵文字を入れる。 */
+    private fun pickEmoji(emoji: String) {
+        render((controller?.commitDisplayed() ?: "") + emoji, ViewState())
     }
 
     private fun requestShowInputMethodPicker() {
@@ -243,6 +273,11 @@ class HitoikiImeService : InputMethodService() {
         updateGuide()
         // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
         showSelfRequested = false
+        // 絵文字キーを押したときに入力ビューがまだなかった。作られたので出す。
+        if (pendingEmoji) {
+            pendingEmoji = false
+            emojiPanel?.show()
+        }
         trace { "startInputView ${windowState()}" }
     }
 
@@ -259,6 +294,8 @@ class HitoikiImeService : InputMethodService() {
     override fun onWindowHidden() {
         super.onWindowHidden()
         floating?.dismiss()
+        emojiPanel?.hide()
+        pendingEmoji = false
         trace { "windowHidden ${windowState()}" }
     }
 
@@ -287,6 +324,12 @@ class HitoikiImeService : InputMethodService() {
     }
 
     private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // 絵文字の一覧は Mozc を使わないので、どの欄でも出せる。
+        if (keyCode == KeyEvent.KEYCODE_EMOJI_PICKER) {
+            if (event.repeatCount == 0) toggleEmoji()
+            heldKeys += keyCode
+            return true
+        }
         val c = controller
         if (c == null || directField) return super.onKeyDown(keyCode, event)
         if (KeyMapper.isToggle(event)) {
