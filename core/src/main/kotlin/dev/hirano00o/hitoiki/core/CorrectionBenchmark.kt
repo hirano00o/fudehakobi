@@ -2,7 +2,7 @@ package dev.hirano00o.hitoiki.core
 
 /**
  * AI 補正の速度を、決まった例文で測る。利用者が入力した内容は使わない。
- * 例文は native/ai/bench.cc と同じ。
+ * 例文は native/ai/bench.cc と同じ（scripts/lint.sh が突き合わせる）。
  */
 object CorrectionBenchmark {
     data class Case(val katakanaReading: String, val leftContext: String)
@@ -53,11 +53,11 @@ object CorrectionBenchmark {
                 (nanoTime() - start) / 1_000_000
             }.sorted()
             all += times
-            percentile(times, 50)
+            median(times)
         }
         if (stopped()) return null
         all.sort()
-        return Result(threads, loadMs, caseP50Ms, percentile(all, 50), percentile(all, 95), all.last(), failures, all.size)
+        return Result(threads, loadMs, caseP50Ms, median(all), p95(all), all.last(), failures, all.size)
     }
 
     /** 画面に出す 2 行。 */
@@ -70,7 +70,8 @@ object CorrectionBenchmark {
             "失敗 ${result.failures}/${result.runs}、読み込み ${result.loadMs} ms\n  例文ごとの p50: $cases"
     }
 
-    /** 小さい順に並んだ [sorted] の、[percent] パーセントの位置の値。native/ai/bench.cc と同じ求め方。 */
-    private fun percentile(sorted: List<Long>, percent: Int): Long =
-        if (percent == 50) sorted[sorted.size / 2] else sorted[(sorted.size - 1) * percent / 100]
+    // 小さい順に並んだ値から求める。native/ai/bench.cc と同じ求め方。
+    private fun median(sorted: List<Long>): Long = sorted[sorted.size / 2]
+
+    private fun p95(sorted: List<Long>): Long = sorted[(sorted.size - 1) * 95 / 100]
 }

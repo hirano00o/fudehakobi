@@ -29,7 +29,10 @@ internal class CorrectorBenchmark(
         Thread(::run, "hitoiki-bench").start()
     }
 
-    /** 途中でやめる。やめた後は、[onLine] も [onDone] も呼ばない。 */
+    /**
+     * 途中でやめる。やめた後は、[onLine] も [onDone] も呼ばない。
+     * モデルの読み込みは止められないので、スレッドが終わるまで少しかかることがある。すぐに測り直すと、その間は CPU を取り合う。
+     */
     fun stop() {
         stopped = true
         synchronized(lock) { current?.cancel() }

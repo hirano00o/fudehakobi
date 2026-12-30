@@ -10,6 +10,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -139,6 +140,8 @@ class SettingsActivity : Activity() {
     /** 決まった例文で測る。入力した内容は使わない。測っている間に打つと、結果が遅く出る。 */
     private fun startBenchmark() {
         if (benchmark != null) return
+        // 画面が消えると、画面を離れた扱いになって止まる。測っている間は消さない。
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         benchmarkResult.text = "測っています。終わるまで、文字を打たずにお待ちください。"
         benchmark = CorrectorBenchmark(
             this,
@@ -146,6 +149,7 @@ class SettingsActivity : Activity() {
             onLine = { benchmarkResult.append("\n$it") },
             onDone = {
                 benchmark = null
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 benchmarkResult.append("\n終わりました。")
             },
         ).also { it.start() }
@@ -155,6 +159,7 @@ class SettingsActivity : Activity() {
         val running = benchmark ?: return
         running.stop()
         benchmark = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         benchmarkResult.append("\n途中でやめました。")
     }
 
