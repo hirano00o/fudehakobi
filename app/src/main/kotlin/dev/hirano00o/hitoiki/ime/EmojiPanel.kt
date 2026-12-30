@@ -11,6 +11,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -41,6 +42,10 @@ internal class EmojiPanel(
     private var movedX = 0
     private var movedY = 0
 
+    /** いま出している位置の、既定の位置からのずれ。画面の端で止めた後の値。 */
+    private var shownMovedX = 0
+    private var shownMovedY = 0
+
     val isOpen: Boolean get() = popup?.isShowing == true
 
     /**
@@ -60,10 +65,21 @@ internal class EmojiPanel(
         if (height <= 0) return false
         this.parent = parent
         // 利用者が動かした分をずらす。画面の外には出さない。
+        // 上は、ステータスバーの下まで。見出しが隠れると、つかんで戻せなくなる。
+        val top = statusBarHeight(parent)
         val x = (margin + movedX).coerceIn(0, maxOf(0, metrics.widthPixels - width))
-        val y = (areaBottom - height + movedY).coerceIn(0, maxOf(0, metrics.heightPixels - height))
+        val y = (areaBottom - height + movedY).coerceIn(top, maxOf(top, metrics.heightPixels - height))
+        // 画面の端で止まった分を超えて覚えない。次に動かすときに、指にすぐ付いてくるようにする。
+        shownMovedX = x - margin
+        shownMovedY = y - (areaBottom - height)
         with(ImePopup) { p.placeOnScreen(parent, origin, x, y, width, height) }
         return true
+    }
+
+    /** ステータスバーの高さ。IME のウィンドウから分からないときは、よくある高さを使う。 */
+    private fun statusBarHeight(parent: View): Int {
+        val inset = parent.rootWindowInsets?.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars())?.top ?: 0
+        return if (inset > 0) inset else (STATUS_BAR_DP * parent.resources.displayMetrics.density).toInt()
     }
 
     /**
@@ -91,23 +107,13 @@ internal class EmojiPanel(
                     parent?.let(::show)
                 }
 
-                // 画面の端で止まった分を超えて覚えない。次に動かすときに、指にすぐ付いてくるようにする。
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.let(::settle)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    movedX = shownMovedX
+                    movedY = shownMovedY
+                }
             }
             return true
         }
-    }
-
-    /** 覚えているずれを、いま実際に出ている位置に合わせる。 */
-    private fun settle(parent: View) {
-        val frame = popup?.contentView ?: return
-        val metrics = parent.resources.displayMetrics
-        val margin = (MARGIN_DP * metrics.density).toInt()
-        val origin = ImePopup.origin(parent)
-        val areaBottom = ImePopup.areaBottom(parent, origin) - (BOTTOM_GAP_DP * metrics.density).toInt()
-        val at = IntArray(2).also(frame::getLocationOnScreen)
-        movedX = at[0] - margin
-        movedY = at[1] - (areaBottom - frame.height)
     }
 
     fun hide() {
@@ -207,6 +213,7 @@ internal class EmojiPanel(
         const val TAG = "HitoikiIme"
         const val HEIGHT_DP = 360
         const val MARGIN_DP = 16
+        const val STATUS_BAR_DP = 48
 
         /** 一覧の下端と、IME のウィンドウの上端（ウィンドウがなければ画面の下端）との間。 */
         const val BOTTOM_GAP_DP = 32
