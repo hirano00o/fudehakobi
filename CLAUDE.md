@@ -4,7 +4,7 @@ Android 向けの日本語 IME。最初に `docs/status.md`（何が未確認か
 
 ## 守ること
 
-- `AndroidManifest.xml` に `uses-permission` を足さない。特に `INTERNET`。localhost の通信にも必要になるので、推論はプロセス内で行う
+- `AndroidManifest.xml` に `uses-permission` を足さない。特に `INTERNET`。localhost の通信にも必要になるので、推論はプロセス内で行う。依存物が足した権限を取り除く指定（`tools:node="remove"`）だけは書いてよい。APK に権限が 1 つも載らないことを CI が確かめる
 - 入力内容（読み、変換結果、左文脈）をログに出さない
 - Mozc は改造しない。必要に見えたら、先に理由と代替案を示して確認を取る
 - Mozkey と zinna-IME のコードを写さない
