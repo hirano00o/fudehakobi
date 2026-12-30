@@ -67,6 +67,11 @@ class SettingsActivity : Activity() {
                 settings.floatingCandidates = it
             },
         )
+        column.addView(
+            toggle("近くに出す候補一覧を縦に並べる（オフで横 1 行。画面の最下部に出すときは、いつも横 1 行）", settings.verticalCandidates) {
+                settings.verticalCandidates = it
+            },
+        )
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         setContentView(

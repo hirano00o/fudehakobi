@@ -43,4 +43,34 @@ class CandidatePlacementTest {
     @Test fun 上にも収まらなければ上端に置く() {
         assertEquals(Position(200, 0), place(200, 50, 1950, height = 100))
     }
+
+    private fun maxHeight(top: Int, bottom: Int) =
+        CandidatePlacement.maxHeight(top, bottom, areaBottom = 2000, gap = 8)
+
+    @Test fun 高さの上限は下の空きが広ければ下の空き() {
+        assertEquals(1452, maxHeight(500, 540))
+    }
+
+    @Test fun 高さの上限は上の空きが広ければ上の空き() {
+        assertEquals(1492, maxHeight(1500, 1540))
+    }
+
+    @Test fun 文字が領域の上の外にあれば高さの上限は領域の高さ() {
+        assertEquals(2000, maxHeight(-300, -260))
+    }
+
+    @Test fun 文字が領域の下の外にあれば高さの上限は領域の高さ() {
+        assertEquals(2000, maxHeight(2100, 2140))
+    }
+
+    @Test fun 文字が領域を覆っていれば高さの上限は0() {
+        assertEquals(0, maxHeight(-10, 2010))
+    }
+
+    @Test fun 上限までの高さなら文字に重ならない() {
+        // 画面の中ほどの文字。下の空き 952、上の空き 992 で、上限は 992。
+        val height = maxHeight(1000, 1040)
+        assertEquals(992, height)
+        assertEquals(Position(200, 0), place(200, 1000, 1040, height = height))
+    }
 }
