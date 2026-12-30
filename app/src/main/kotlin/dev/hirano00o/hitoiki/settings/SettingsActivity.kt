@@ -62,6 +62,11 @@ class SettingsActivity : Activity() {
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         column.addView(toggle("学習（変換履歴と AI 補正の採否）", settings.learning) { settings.learning = it })
         column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
+        column.addView(
+            toggle("候補一覧を入力中の文字の近くに出す（オフ、または対応していないアプリでは画面の最下部）", settings.floatingCandidates) {
+                settings.floatingCandidates = it
+            },
+        )
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         setContentView(

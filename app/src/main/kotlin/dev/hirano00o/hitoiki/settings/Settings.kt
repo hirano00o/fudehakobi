@@ -11,6 +11,9 @@ class Settings(context: Context) {
     var learning: Boolean by bool("learning", true)
     var fullWidthSpace: Boolean by bool("full_width_space", true)
 
+    /** 候補一覧を、入力中の文字の近くに出す。オフなら画面の最下部に出す。 */
+    var floatingCandidates: Boolean by bool("floating_candidates", true)
+
     var liveDelayMs: Int
         get() = prefs.getInt("live_delay_ms", 200)
         set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()
