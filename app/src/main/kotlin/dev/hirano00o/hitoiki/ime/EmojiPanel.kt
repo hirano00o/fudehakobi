@@ -6,6 +6,7 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -18,6 +19,7 @@ import androidx.emoji2.emojipicker.RecentEmojiProvider
 
 /**
  * 絵文字の一覧。アプリの画面の上に浮かせて出し、絵文字キーで出し入れする。右上の ✕ でも閉じられる。
+ * 見出しをドラッグすると動かせる。
  *
  * 入力ビューの中に置くと、画面の下端に張り付き、背景がなくてアプリの画面が透ける。Gboard と同じく、
  * 背景のある枠に入れて浮かせる。
@@ -33,6 +35,11 @@ internal class EmojiPanel(
 ) {
     private var popup: PopupWindow? = null
     private var failed = false
+    private var parent: View? = null
+
+    /** 利用者がドラッグで動かした分。既定の位置（画面の下寄り）からのずれ。 */
+    private var movedX = 0
+    private var movedY = 0
 
     val isOpen: Boolean get() = popup?.isShowing == true
 
@@ -51,11 +58,60 @@ internal class EmojiPanel(
         val width = metrics.widthPixels - margin * 2
         val height = minOf((HEIGHT_DP * metrics.density).toInt(), areaBottom - margin)
         if (height <= 0) return false
-        with(ImePopup) { p.placeOnScreen(parent, origin, margin, areaBottom - height, width, height) }
+        this.parent = parent
+        // 利用者が動かした分をずらす。画面の外には出さない。
+        val x = (margin + movedX).coerceIn(0, maxOf(0, metrics.widthPixels - width))
+        val y = (areaBottom - height + movedY).coerceIn(0, maxOf(0, metrics.heightPixels - height))
+        with(ImePopup) { p.placeOnScreen(parent, origin, x, y, width, height) }
         return true
     }
 
+    /**
+     * 見出しをドラッグして、一覧を動かす。一覧が入力欄に重なるアプリがあるので、利用者がどけられるようにする。
+     * 動かした分は、IME が動いている間は覚えておく。
+     */
+    private inner class Drag : View.OnTouchListener {
+        private var startX = 0f
+        private var startY = 0f
+        private var baseX = 0
+        private var baseY = 0
+
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = event.rawX
+                    startY = event.rawY
+                    baseX = movedX
+                    baseY = movedY
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    movedX = baseX + (event.rawX - startX).toInt()
+                    movedY = baseY + (event.rawY - startY).toInt()
+                    parent?.let(::show)
+                }
+
+                // 画面の端で止まった分を超えて覚えない。次に動かすときに、指にすぐ付いてくるようにする。
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.let(::settle)
+            }
+            return true
+        }
+    }
+
+    /** 覚えているずれを、いま実際に出ている位置に合わせる。 */
+    private fun settle(parent: View) {
+        val frame = popup?.contentView ?: return
+        val metrics = parent.resources.displayMetrics
+        val margin = (MARGIN_DP * metrics.density).toInt()
+        val origin = ImePopup.origin(parent)
+        val areaBottom = ImePopup.areaBottom(parent, origin) - (BOTTOM_GAP_DP * metrics.density).toInt()
+        val at = IntArray(2).also(frame::getLocationOnScreen)
+        movedX = at[0] - margin
+        movedY = at[1] - (areaBottom - frame.height)
+    }
+
     fun hide() {
+        parent = null
         popup?.takeIf { it.isShowing }?.dismiss()
     }
 
@@ -84,6 +140,7 @@ internal class EmojiPanel(
             addView(
                 LinearLayout(themed).apply {
                     gravity = Gravity.CENTER_VERTICAL
+                    setOnTouchListener(Drag())
                     setPadding(pad * 2, pad, pad, pad)
                     addView(
                         TextView(themed).apply {
