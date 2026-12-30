@@ -73,9 +73,9 @@ class MozcIntegrationTest {
     }
 
     @Test fun 英字の後の数字で止まっても空白が入らない() {
-        type("Remote1")
+        type("Camel1")
         assertFalse(timer.pending)
-        assertEquals("Remote1", c.view.text)
+        assertEquals("Camel1", c.view.text)
     }
 
     @Test fun 子音の途中では待ちnの後も続けられる() {
