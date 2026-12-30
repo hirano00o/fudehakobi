@@ -23,6 +23,7 @@ import android.widget.TextView
 import dev.hirano00o.hitoiki.ai.LocalCorrector
 import dev.hirano00o.hitoiki.core.FeedbackStore
 import dev.hirano00o.hitoiki.core.KeyResult
+import dev.hirano00o.hitoiki.core.KeyRoute
 import dev.hirano00o.hitoiki.core.LeftContext
 import dev.hirano00o.hitoiki.core.LiveConversionController
 import dev.hirano00o.hitoiki.core.Phase
@@ -340,7 +341,6 @@ class HitoikiImeService : InputMethodService() {
      * 指定がある）、動作が「なし」か未指定の欄、入力の種類がない欄（ターミナルなど）が当たる。
      */
     private fun passToApp(keyCode: Int, event: KeyEvent): Boolean {
-        val enter = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
         if (event.repeatCount == 0) {
             // 前の Enter を離したキーが届かなかった。残しておくと、次に渡した Enter を離したキーを消してしまう。
             actedEnter -= keyCode
@@ -348,35 +348,24 @@ class HitoikiImeService : InputMethodService() {
             // 動作を実行した Enter を押したまま。「次へ」で移った先の欄に、繰り返しのキーを渡さない。
             return true
         }
-        // 入力欄とつながっていないときは、キーのまま渡す（sendDefaultEditorAction は、つながっていなくても true を返す）。
-        if (enter && event.hasNoModifiers() && enterAction && currentInputConnection != null) {
-            val acted = sendDefaultEditorAction(true)
-            trace { "enter action=$acted" }
-            if (acted) {
-                actedEnter += keyCode
-                return true
-            }
-        }
-        if (sendThroughConnection(event)) {
-            sentKeys += keyCode
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
-    }
+        val route = KeyRoute.of(
+            KeyMapper.special(keyCode),
+            modified = !event.hasNoModifiers(),
+            enterAction = enterAction,
+            typed = !noInputType,
+            // sendDefaultEditorAction は、つながっていなくても true を返す。先に見る。
+            connected = currentInputConnection != null,
+        )
+        val handled = when (route) {
+            KeyRoute.ACTION -> sendDefaultEditorAction(true).also { if (it) actedEnter += keyCode }
 
-    /**
-     * Backspace と Delete を、入力欄とのつながり（[InputConnection]）を通して送る。送れたら true。
-     *
-     * ソフトキーボードは、削除をこのつながりで送る。そこで削除を受け取る作りのアプリでは、
-     * 物理キーボードのキーをそのまま渡しても削除として扱われない。標準の入力欄は、つながりで届いたキーを
-     * キーとして処理するので、動きは変わらない。修飾キー（Ctrl+Backspace など）と繰り返しは、そのまま伝わる。
-     *
-     * 入力の種類がない欄（ターミナルなど）は、キーをそのまま受け取る作りなので、これまでどおり渡す。
-     */
-    private fun sendThroughConnection(event: KeyEvent): Boolean {
-        val delete = event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL
-        if (!delete || noInputType) return false
-        return currentInputConnection?.sendKeyEvent(event) == true
+            // 届いたキーをそのまま送るので、修飾キーと繰り返しは伝わる。
+            KeyRoute.CONNECTION -> (currentInputConnection?.sendKeyEvent(event) == true).also { if (it) sentKeys += keyCode }
+
+            KeyRoute.RAW -> false
+        }
+        if (route != KeyRoute.RAW) trace { "pass route=$route handled=$handled" }
+        return handled || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
@@ -385,7 +374,7 @@ class HitoikiImeService : InputMethodService() {
 
             // 押したときにつながりを通して送ったキー。離したときも同じ道で送る。入力欄が変わっていても送る
             // （押したままの扱いにならないように）。送れなければ、キーのまま渡す。
-            sentKeys.remove(keyCode) -> sendThroughConnection(event) || super.onKeyUp(keyCode, event)
+            sentKeys.remove(keyCode) -> currentInputConnection?.sendKeyEvent(event) == true || super.onKeyUp(keyCode, event)
 
             else -> super.onKeyUp(keyCode, event)
         }

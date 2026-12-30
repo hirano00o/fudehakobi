@@ -23,6 +23,9 @@ internal object KeyMapper {
         return ImeKey(char = code.toChar(), ctrl = event.isCtrlPressed, alt = event.isAltPressed)
     }
 
+    /** 文字以外のキー。当たらなければ null。 */
+    fun special(keyCode: Int): SpecialKey? = SPECIAL[keyCode]
+
     /** 日本語入力と英数入力の切り替え。US 配列には専用キーがないので Ctrl+Space を使う。 */
     fun isToggle(event: KeyEvent): Boolean = when (event.keyCode) {
         KeyEvent.KEYCODE_SPACE -> event.isCtrlPressed && !event.isShiftPressed && !event.isAltPressed && !event.isMetaPressed
