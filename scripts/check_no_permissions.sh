@@ -6,7 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if grep -n '<uses-permission' app/src/main/AndroidManifest.xml; then
+# 依存物が足した権限を取り除く指定（tools:node="remove" を同じ行に書いたもの）だけは通す。
+if grep -n '<uses-permission' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"'; then
   echo "AndroidManifest.xml に uses-permission がある" >&2
   exit 1
 fi

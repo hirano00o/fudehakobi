@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- uses-permission は 1 つも宣言しない。INTERNET を足すと「入力内容が端末の外に出ない」という前提が崩れる。 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        依存物の androidx.core が足す権限を、APK から取り除く（足すのではない）。
+        Android 13 より前で、ブロードキャストの受け取りを自分のアプリに限るための権限。
+        取り除く指定は 1 行で書く。scripts/check_no_permissions.sh が、それ以外の uses-permission を通さない。
+    -->
+    <permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+    <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
+
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

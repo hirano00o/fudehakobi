@@ -58,6 +58,6 @@ LIVE と SELECTING は Mozc から見ると同じ状態で、`LiveConversionCont
 
 Clicks のキーボードには絵文字キーがある。押すと、入力ビューの中に絵文字の一覧を出す。
 
-一覧は自作せず、AndroidX の絵文字ピッカー（`emoji2-emojipicker`）を使う。分類、肌の色の選択、最近使った絵文字がそろっていて、新しい絵文字への追従も版を上げるだけで済む。代わりに、AndroidX への依存が入る（core、appcompat、recyclerview など）。
+一覧は自作せず、AndroidX の絵文字ピッカー（`emoji2-emojipicker`）を使う。分類、肌の色の選択、最近使った絵文字がそろっていて、新しい絵文字への追従も版を上げるだけで済む。代わりに、AndroidX への依存が入る（core、appcompat、recyclerview など）。androidx.core は、アプリ自身の権限（`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`）を 1 つ足す。Android 13 より前で使うもので、対象の端末では使われないので、`AndroidManifest.xml` で APK から取り除いている。APK に権限が載っていないことは、CI が調べる。
 
 「最近使った絵文字」は、ピッカーの既定の保存を使わず、自前で端末の中に保存する。学習を止めている欄とパスワードなどの欄では、覚えない。
