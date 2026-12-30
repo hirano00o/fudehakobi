@@ -56,6 +56,9 @@ class HitoikiImeService : InputMethodService() {
     /** 端末エミュレーターなど、未確定文字列を表示できない欄。候補欄に代わりに出す。 */
     private var rawField = false
 
+    /** パスワードなどの欄。見えるパスワードの欄を含む。キーの記録を出さない。 */
+    private var secretField = false
+
     private var leftContext = ""
     private var composingShown = false
     private var lastCandidatesStart = -1
@@ -176,6 +179,7 @@ class HitoikiImeService : InputMethodService() {
         val visiblePassword = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         rawField = type == InputType.TYPE_NULL || visiblePassword
+        secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
@@ -271,10 +275,10 @@ class HitoikiImeService : InputMethodService() {
      * 分かるので出さない。
      */
     private fun traceKey(what: String, event: KeyEvent, wasJapanese: Boolean, consumed: Boolean) {
-        if (directField) return
+        if (secretField) return
         trace {
             val key = if (event.isPrintingKey) "char" else KeyEvent.keyCodeToString(event.keyCode)
-            val modifiers = event.metaState and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_CAPS_LOCK_ON).inv()
+            val modifiers = event.metaState and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_CAPS_LOCK_ON or META_CAP_LOCKED).inv()
             "$what key=$key modifiers=0x${modifiers.toString(16)} repeat=${event.repeatCount} " +
                 "source=0x${event.source.toString(16)} device=${event.deviceId} flags=0x${event.flags.toString(16)} " +
                 "japanese=$wasJapanese raw=$rawField consumed=$consumed"
@@ -503,6 +507,9 @@ class HitoikiImeService : InputMethodService() {
 
     private companion object {
         const val TAG = "HitoikiIme"
+
+        /** KeyEvent の公開されていない META_CAP_LOCKED。大文字か小文字かが分かるので、記録から除く。 */
+        const val META_CAP_LOCKED = 0x100
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }
