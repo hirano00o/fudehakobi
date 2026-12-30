@@ -48,6 +48,9 @@ class HitoikiImeService : InputMethodService() {
     private var floatingEnabled = false
     private var showSelfRequested = false
 
+    /** 入力欄が、Enter に動作（送信、完了、検索など）を割り当てている。 */
+    private var enterAction = false
+
     private var japanese = true
 
     /** パスワード欄など、変換してはいけない欄。 */
@@ -182,11 +185,15 @@ class HitoikiImeService : InputMethodService() {
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        val action = attribute.imeOptions and EditorInfo.IME_MASK_ACTION
+        enterAction = type != InputType.TYPE_NULL &&
+            action != EditorInfo.IME_ACTION_UNSPECIFIED && action != EditorInfo.IME_ACTION_NONE &&
+            attribute.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION == 0
         floating?.vertical = settings.verticalCandidates
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
             "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +
-                "direct=$directField raw=$rawField"
+                "direct=$directField raw=$rawField enterAction=$enterAction"
         }
         if (floatingEnabled) {
             val accepted = currentInputConnection?.requestCursorUpdates(
@@ -288,23 +295,47 @@ class HitoikiImeService : InputMethodService() {
 
     private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
-        if (c == null || directField) return super.onKeyDown(keyCode, event)
+        if (c == null || directField) return passToApp(keyCode, event)
         if (KeyMapper.isToggle(event)) {
             if (event.repeatCount == 0) toggle(c)
             heldKeys += keyCode
             return true
         }
-        if (!japanese) return super.onKeyDown(keyCode, event)
-        val key = KeyMapper.map(event) ?: return super.onKeyDown(keyCode, event)
+        if (!japanese) return passToApp(keyCode, event)
+        val key = KeyMapper.map(event) ?: return passToApp(keyCode, event)
         // 未入力のときのショートカットは、すべてアプリに任せる。
-        if (c.isIdle && (key.ctrl || key.alt)) return super.onKeyDown(keyCode, event)
+        if (c.isIdle && (key.ctrl || key.alt)) return passToApp(keyCode, event)
 
         if (c.isIdle) captureContext()
         val result = c.onKey(key)
         handle(result)
-        if (!result.consumed) return super.onKeyDown(keyCode, event)
+        if (!result.consumed) return passToApp(keyCode, event)
         heldKeys += keyCode
         return true
+    }
+
+    /**
+     * こちらで使わなかったキーを、アプリに渡す。
+     *
+     * Enter だけは、入力欄が動作（送信、完了、検索など）を指定していれば、その動作を実行する。
+     * ソフトキーボードの Enter と同じ扱い（[sendKeyChar] の改行と同じ）。キーをそのまま渡すと、
+     * 動作を受け取る作りのアプリで Enter として扱われない。
+     *
+     * 動作を指定していない欄では、これまでどおりキーを渡す。複数行の欄（Enter に動作を割り当てない
+     * 指定がある）、動作が「なし」か未指定の欄、入力の種類がない欄（ターミナルなど）が当たる。
+     */
+    private fun passToApp(keyCode: Int, event: KeyEvent): Boolean {
+        val enter = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (enter && event.hasNoModifiers() && enterAction) {
+            // 押したままの繰り返しでは、動作を繰り返さない。
+            val acted = event.repeatCount > 0 || sendDefaultEditorAction(true)
+            trace { "enter action=$acted" }
+            if (acted) {
+                heldKeys += keyCode
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
