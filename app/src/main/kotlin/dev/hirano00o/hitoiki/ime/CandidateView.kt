@@ -27,7 +27,7 @@ internal class CandidateView(
     private val row = LinearLayout(context).apply {
         orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(44)
+        minimumHeight = dp(ROW_HEIGHT_DP)
     }
     private val scroller: FrameLayout = if (vertical) {
         ScrollView(context).apply { isVerticalScrollBarEnabled = false }
@@ -89,5 +89,10 @@ internal class CandidateView(
         } finally {
             a.recycle()
         }
+    }
+
+    companion object {
+        /** 1 行の最小の高さ。 */
+        const val ROW_HEIGHT_DP = 44
     }
 }

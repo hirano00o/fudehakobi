@@ -63,6 +63,10 @@ class CandidatePlacementTest {
         assertEquals(2000, maxHeight(2100, 2140))
     }
 
+    @Test fun 文字が領域を覆っていれば高さの上限は0() {
+        assertEquals(0, maxHeight(-10, 2010))
+    }
+
     @Test fun 上限までの高さなら文字に重ならない() {
         // 画面の中ほどの文字。下の空き 952、上の空き 992 で、上限は 992。
         val height = maxHeight(1000, 1040)
