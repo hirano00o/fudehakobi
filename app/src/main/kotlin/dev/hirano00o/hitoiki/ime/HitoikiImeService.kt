@@ -14,7 +14,9 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -40,6 +42,10 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
+    private var floating: FloatingCandidates? = null
+
+    /** 候補欄を、入力中の文字の近くに出す設定か。入力欄を選んだときに読む。 */
+    private var floatingEnabled = false
     private var showSelfRequested = false
 
     private var japanese = true
@@ -60,6 +66,7 @@ class HitoikiImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
+        floating = FloatingCandidates(this, ::select)
         val mozc = MozcEngine.create(this) ?: return
         engine = mozc
         val store = FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE)).also { feedback = it }
@@ -76,6 +83,7 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        floating?.dismiss()
         engine?.sync()
         corrector?.close()
         super.onDestroy()
@@ -96,7 +104,11 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onCreateCandidatesView(): View =
-        CandidateView(this) { id -> controller?.let { handle(it.onCandidate(id)) } }.also { candidateView = it }
+        CandidateView(this, ::select).also { candidateView = it }
+
+    private fun select(id: Int) {
+        controller?.let { handle(it.onCandidate(id)) }
+    }
 
     /**
      * 物理キーボードがないときか、Mozc を読み込めなかったときの案内。
@@ -146,7 +158,8 @@ class HitoikiImeService : InputMethodService() {
         lastCandidatesStart = -1
         heldKeys.clear()
         showSelfRequested = false
-        showStrip(false)
+        floating?.clear()
+        showStrip(null)
 
         val type = attribute.inputType
         val variation = type and InputType.TYPE_MASK_VARIATION
@@ -164,6 +177,14 @@ class HitoikiImeService : InputMethodService() {
             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         rawField = type == InputType.TYPE_NULL || visiblePassword
 
+        floatingEnabled = settings.floatingCandidates && !directField
+        if (floatingEnabled) {
+            val accepted = currentInputConnection?.requestCursorUpdates(
+                InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
+            )
+            trace { "requestCursorUpdates accepted=$accepted" }
+        }
+
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val learning = settings.learning && !private
         engine?.learning = learning
@@ -178,7 +199,17 @@ class HitoikiImeService : InputMethodService() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        floating?.recreateView()
+        super.onConfigurationChanged(newConfig)
+    }
+
+    override fun onUpdateCursorAnchorInfo(info: CursorAnchorInfo) {
+        if (floatingEnabled) floating?.updateAnchor(info)
+    }
+
     override fun onFinishInput() {
+        floating?.dismiss()
         controller?.reset()
         composingShown = false
         super.onFinishInput()
@@ -217,6 +248,7 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onWindowHidden() {
         super.onWindowHidden()
+        floating?.dismiss()
         trace { "windowHidden ${windowState()}" }
     }
 
@@ -283,9 +315,8 @@ class HitoikiImeService : InputMethodService() {
         japanese = !japanese
         render(text, ViewState())
         // 切り替えた結果が分かるように、少しの間だけ状態を出す。
-        showStrip(true)
-        candidateView?.show(ViewState(), japanese, null)
-        handler.postDelayed({ if (c.isIdle) showStrip(false) }, 800)
+        showStrip(ViewState())
+        handler.postDelayed({ if (c.isIdle) showStrip(null) }, 800)
     }
 
     private fun captureContext() =
@@ -324,7 +355,10 @@ class HitoikiImeService : InputMethodService() {
     }
 
     /**
-     * 候補欄を出すか隠す。
+     * 候補欄に [state] を出す。null なら隠す。
+     *
+     * 設定が「入力中の文字の近く」で、アプリからカーソルの位置が届いていれば、浮かせて出す（[FloatingCandidates]）。
+     * そうでなければ、画面下部の候補欄に出す。
      *
      * 候補欄の親（枠組みの fullscreenArea）の表示は、枠組みが全画面かどうかを決めたときの候補欄の状態に
      * 合わせたきり、[setCandidatesViewShown] では変わらない。候補欄を隠した状態で決まると、後から出しても
@@ -334,8 +368,18 @@ class HitoikiImeService : InputMethodService() {
      * 利用者が戻る操作などで IME のウィンドウを閉じた後は、IME の側から候補欄だけを出しても画面に出ない。
      * システムにウィンドウを出すよう頼み直す。頼むのは、入力欄ごと、閉じるたびに 1 回。変換が終わっても閉じ直さない。入力欄に入った直後と同じ状態に戻る。
      */
-    private fun showStrip(shown: Boolean) {
-        setCandidatesViewShown(shown)
+    private fun showStrip(state: ViewState?) {
+        val shown = state != null
+        val preedit = if (rawField) state?.text else null
+        val decor = window?.window?.decorView
+        // ウィンドウが要求済みでない間（出し直しを頼んで待っている間を含む）は、浮かせない。
+        // 下で候補欄を隠すとウィンドウごと閉じ、浮かせた表示も一緒に消える。
+        val floated = state != null && floatingEnabled && decor != null && isShowInputRequested &&
+            window?.isShowing == true &&
+            floating?.show(decor, state, japanese, preedit) == true
+        if (!floated) floating?.dismiss()
+        if (state != null && !floated) candidateView?.show(state, japanese, preedit)
+        setCandidatesViewShown(shown && !floated)
         setExtractViewShown(false)
         setExtractViewShown(true)
         if (isShowInputRequested) {
@@ -351,8 +395,7 @@ class HitoikiImeService : InputMethodService() {
     private fun updateStrip(state: ViewState) {
         val visible = state.phase != Phase.IDLE &&
             (rawField || state.candidates.isNotEmpty() || state.corrected)
-        showStrip(visible)
-        if (visible) candidateView?.show(state, japanese, if (rawField) state.text else null)
+        showStrip(if (visible) state else null)
         trace {
             "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
                 "focused=${state.focusedCandidate != null} corrected=${state.corrected} want=$visible ${windowState()}"
@@ -382,7 +425,8 @@ class HitoikiImeService : InputMethodService() {
             "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
             "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
             "areaVisibility=${(strip?.parent?.parent as? View)?.visibility} " +
-            "stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height}"
+            "stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height} " +
+            "floating=${floating?.isShowing} anchor=${floating?.hasAnchor}"
     }
 
     private fun decorate(state: ViewState): CharSequence {
