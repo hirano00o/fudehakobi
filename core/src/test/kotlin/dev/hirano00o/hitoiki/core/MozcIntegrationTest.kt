@@ -53,13 +53,13 @@ class MozcIntegrationTest {
     }
 
     @Test fun 大文字で始めた英字の途中で止まっても空白が入らない() {
-        type("RemoteM")
+        type("CamelC")
         assertFalse(timer.pending)
-        assertEquals("RemoteM", c.view.text)
-        type("ouse")
+        assertEquals("CamelC", c.view.text)
+        type("ase")
         assertFalse(timer.pending)
-        assertEquals("RemoteMouse", c.view.text)
-        assertEquals("RemoteMouse", press(SpecialKey.ENTER).commit)
+        assertEquals("CamelCase", c.view.text)
+        assertEquals("CamelCase", press(SpecialKey.ENTER).commit)
     }
 
     @Test fun 大文字が続いた後にかなへ戻ると自動変換する() {
