@@ -141,7 +141,8 @@ class SettingsActivity : Activity() {
     private fun showEmojiKey() {
         val code = settings.emojiKeyCode
         val modifiers = settings.emojiKeyModifiers
-        val chord = (if (modifiers == 0) "" else KeyEvent.metaStateToString(modifiers) + " + ") + KeyEvent.keyCodeToString(code)
+        val names = MODIFIER_NAMES.filter { modifiers and it.first != 0 }.map { it.second }
+        val chord = (names + KeyEvent.keyCodeToString(code)).joinToString(" + ")
         emojiKeyLabel.text = "絵文字の一覧を出すキー: " + when {
             settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
             code == 0 -> "登録なし"
@@ -158,5 +159,17 @@ class SettingsActivity : Activity() {
         text = label
         isChecked = value
         setOnCheckedChangeListener { _, checked -> onChange(checked) }
+    }
+
+    private companion object {
+        /** 設定画面に出す、修飾キーの名前。 */
+        val MODIFIER_NAMES = listOf(
+            KeyEvent.META_CTRL_ON to "Ctrl",
+            KeyEvent.META_ALT_ON to "Alt",
+            KeyEvent.META_SHIFT_ON to "Shift",
+            KeyEvent.META_META_ON to "Meta",
+            KeyEvent.META_FUNCTION_ON to "Fn",
+            KeyEvent.META_SYM_ON to "Sym",
+        )
     }
 }
