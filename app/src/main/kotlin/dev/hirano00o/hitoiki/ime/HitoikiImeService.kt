@@ -178,6 +178,11 @@ class HitoikiImeService : InputMethodService() {
         rawField = type == InputType.TYPE_NULL || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        // 欄の種類は、アプリが決めた値で、入力内容ではない。
+        trace {
+            "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +
+                "direct=$directField raw=$rawField"
+        }
         if (floatingEnabled) {
             val accepted = currentInputConnection?.requestCursorUpdates(
                 InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
@@ -253,6 +258,19 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val consumed = handleKeyDown(keyCode, event)
+        trace {
+            "keyDown key=${keyKind(event)} ctrl=${event.isCtrlPressed} alt=${event.isAltPressed} " +
+                "meta=${event.isMetaPressed} japanese=$japanese direct=$directField raw=$rawField consumed=$consumed"
+        }
+        return consumed
+    }
+
+    /** 記録に出すキーの種類。文字のキーは、どの文字かを出さない。 */
+    private fun keyKind(event: KeyEvent): String =
+        if (event.unicodeChar > ' '.code) "char" else KeyEvent.keyCodeToString(event.keyCode)
+
+    private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
         if (c == null || directField) return super.onKeyDown(keyCode, event)
         if (KeyMapper.isToggle(event)) {
@@ -406,7 +424,8 @@ class HitoikiImeService : InputMethodService() {
 
     /**
      * 表示の不具合を調べるための記録。`adb shell setprop log.tag.HitoikiIme DEBUG` で有効になる。
-     * 入力内容（読み、変換結果、左文脈、押したキー）は出さない。件数と表示の状態だけを出す。
+     * 入力内容（読み、変換結果、左文脈、どの文字のキーを押したか）は出さない。件数、表示の状態、欄の種類、
+     * 文字以外のキーの名前（ENTER、矢印、修飾キーなど）を出す。
      * 行の数と時刻から、打鍵の回数と間隔は分かる。
      */
     private inline fun trace(message: () -> String) {
