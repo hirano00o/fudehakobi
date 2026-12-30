@@ -3,6 +3,7 @@ package dev.hirano00o.hitoiki.settings
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
@@ -13,9 +14,14 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import dev.hirano00o.hitoiki.ime.KeyMapper
 
 class SettingsActivity : Activity() {
     private lateinit var settings: Settings
+    private lateinit var emojiKeyLabel: TextView
+
+    /** 絵文字の一覧を出すキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
+    private var capturedKeyCode = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +78,23 @@ class SettingsActivity : Activity() {
                 settings.verticalCandidates = it
             },
         )
+        emojiKeyLabel = TextView(this)
+        showEmojiKey()
+        column.addView(emojiKeyLabel)
+        column.addView(
+            button("絵文字の一覧を出すキーを登録する") {
+                Settings.capturingEmojiKey = true
+                showEmojiKey()
+            },
+        )
+        column.addView(
+            button("絵文字の一覧を出すキーの登録を消す") {
+                Settings.capturingEmojiKey = false
+                settings.emojiKeyCode = 0
+                settings.emojiKeyModifiers = 0
+                showEmojiKey()
+            },
+        )
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         setContentView(
@@ -86,6 +109,58 @@ class SettingsActivity : Activity() {
         )
     }
 
+    override fun onPause() {
+        // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
+        Settings.capturingEmojiKey = false
+        showEmojiKey()
+        super.onPause()
+    }
+
+    /**
+     * 絵文字の一覧を出すキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
+     * 戻るキーは、登録せずにやめる。ふつうの入力に使うキーは登録させず、続けて待つ。
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // 登録に使ったキーは、離すまでここで止める（繰り返しが試し打ちの欄に入らないように）。
+        if (capturedKeyCode != 0 && event.keyCode == capturedKeyCode) {
+            if (event.action == KeyEvent.ACTION_UP) capturedKeyCode = 0
+            return true
+        }
+        if (!Settings.capturingEmojiKey || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
+            return super.dispatchKeyEvent(event)
+        }
+        capturedKeyCode = event.keyCode
+        when {
+            event.keyCode == KeyEvent.KEYCODE_BACK -> Settings.capturingEmojiKey = false
+
+            KeyMapper.canBeShortcut(event) -> {
+                Settings.capturingEmojiKey = false
+                settings.emojiKeyCode = event.keyCode
+                settings.emojiKeyModifiers = KeyMapper.chordModifiers(event)
+            }
+
+            else -> {
+                showEmojiKey(rejected = true)
+                return true
+            }
+        }
+        showEmojiKey()
+        return true
+    }
+
+    private fun showEmojiKey(rejected: Boolean = false) {
+        val code = settings.emojiKeyCode
+        val modifiers = settings.emojiKeyModifiers
+        val names = MODIFIER_NAMES.filter { modifiers and it.first != 0 }.map { it.second }
+        val chord = (names + KeyEvent.keyCodeToString(code)).joinToString(" + ")
+        emojiKeyLabel.text = "絵文字の一覧を出すキー: " + when {
+            rejected -> "そのキーは登録できません（ふつうの入力に使うキー）。絵文字キーを押してください（戻るでやめる）"
+            Settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
+            code == 0 -> "登録なし"
+            else -> "登録済み（$chord）。この組み合わせは、ほかの入力には使えなくなります"
+        }
+    }
+
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         setOnClickListener { onClick() }
@@ -95,5 +170,17 @@ class SettingsActivity : Activity() {
         text = label
         isChecked = value
         setOnCheckedChangeListener { _, checked -> onChange(checked) }
+    }
+
+    private companion object {
+        /** 設定画面に出す、修飾キーの名前。 */
+        val MODIFIER_NAMES = listOf(
+            KeyEvent.META_CTRL_ON to "Ctrl",
+            KeyEvent.META_ALT_ON to "Alt",
+            KeyEvent.META_SHIFT_ON to "Shift",
+            KeyEvent.META_META_ON to "Meta",
+            KeyEvent.META_FUNCTION_ON to "Fn",
+            KeyEvent.META_SYM_ON to "Sym",
+        )
     }
 }
