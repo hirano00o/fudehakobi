@@ -258,17 +258,28 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        val wasJapanese = japanese
         val consumed = handleKeyDown(keyCode, event)
-        trace {
-            "keyDown key=${keyKind(event)} ctrl=${event.isCtrlPressed} alt=${event.isAltPressed} " +
-                "meta=${event.isMetaPressed} japanese=$japanese direct=$directField raw=$rawField consumed=$consumed"
-        }
+        traceKey("keyDown", event, wasJapanese, consumed)
         return consumed
     }
 
-    /** 記録に出すキーの種類。文字のキーは、どの文字かを出さない。 */
-    private fun keyKind(event: KeyEvent): String =
-        if (event.unicodeChar > ' '.code) "char" else KeyEvent.keyCodeToString(event.keyCode)
+    /**
+     * 受け取ったキーの記録。パスワードなどの欄では出さない（行の数から長さが分かる）。
+     *
+     * 文字のキーは、修飾キーと一緒でも `char` とだけ出す。Shift と CapsLock は、大文字か小文字かが
+     * 分かるので出さない。
+     */
+    private fun traceKey(what: String, event: KeyEvent, wasJapanese: Boolean, consumed: Boolean) {
+        if (directField) return
+        trace {
+            val key = if (event.isPrintingKey) "char" else KeyEvent.keyCodeToString(event.keyCode)
+            val modifiers = event.metaState and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_CAPS_LOCK_ON).inv()
+            "$what key=$key modifiers=0x${modifiers.toString(16)} repeat=${event.repeatCount} " +
+                "source=0x${event.source.toString(16)} device=${event.deviceId} flags=0x${event.flags.toString(16)} " +
+                "japanese=$wasJapanese raw=$rawField consumed=$consumed"
+        }
+    }
 
     private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val c = controller
@@ -291,8 +302,11 @@ class HitoikiImeService : InputMethodService() {
         return true
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
-        if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        val consumed = if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+        traceKey("keyUp", event, japanese, consumed)
+        return consumed
+    }
 
     override fun onUpdateSelection(
         oldSelStart: Int,
