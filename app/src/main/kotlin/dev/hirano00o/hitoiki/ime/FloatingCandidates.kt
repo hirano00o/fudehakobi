@@ -16,10 +16,10 @@ import dev.hirano00o.hitoiki.core.ViewState
  * 位置は、アプリが知らせるカーソルの情報（[CursorAnchorInfo]）から決める。知らせないアプリでは出せないので、
  * 呼び出し側が画面下部の候補欄を使う。
  */
-internal class FloatingCandidates(context: Context, onSelect: (Int) -> Unit) {
+internal class FloatingCandidates(private val context: Context, private val onSelect: (Int) -> Unit) {
     private data class Anchor(val x: Int, val top: Int, val bottom: Int)
 
-    private val view = CandidateView(context, onSelect)
+    private var view = CandidateView(context, onSelect)
     private val gap = (4 * context.resources.displayMetrics.density).toInt()
     private val popup = PopupWindow(view, WRAP_CONTENT, WRAP_CONTENT).apply {
         // IME のウィンドウは画面の下端にある。その外（上）に出すので、親の範囲で切り取らせない。
@@ -39,7 +39,8 @@ internal class FloatingCandidates(context: Context, onSelect: (Int) -> Unit) {
         val points = when {
             bounds != null -> floatArrayOf(bounds.left, bounds.top, bounds.left, bounds.bottom)
 
-            !info.insertionMarkerHorizontal.isNaN() && !info.insertionMarkerBottom.isNaN() -> floatArrayOf(
+            !info.insertionMarkerHorizontal.isNaN() && !info.insertionMarkerTop.isNaN() &&
+                !info.insertionMarkerBottom.isNaN() -> floatArrayOf(
                 info.insertionMarkerHorizontal,
                 info.insertionMarkerTop,
                 info.insertionMarkerHorizontal,
@@ -53,6 +54,13 @@ internal class FloatingCandidates(context: Context, onSelect: (Int) -> Unit) {
             Anchor(it[0].toInt(), it[1].toInt(), it[3].toInt())
         }
         if (popup.isShowing) parent?.let(::place)
+    }
+
+    /** 画面の向きや配色が変わった。色と大きさを取り直すために、中身を作り直す。位置は覚えたままにする。 */
+    fun recreateView() {
+        dismiss()
+        view = CandidateView(context, onSelect)
+        popup.contentView = view
     }
 
     /** 入力欄が変わった。前の欄の位置は使わない。 */

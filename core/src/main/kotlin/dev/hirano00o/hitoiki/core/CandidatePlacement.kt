@@ -5,7 +5,8 @@ object CandidatePlacement {
     data class Position(val x: Int, val y: Int)
 
     /**
-     * 文字のすぐ下に置く。下に収まらなければ上に置く。左右は使える幅に収める。
+     * 文字のすぐ下に置く。下に収まらなければ上に置く。上下左右とも、使える領域に収める。
+     * 文字が領域の外にあるとき（スクロールで隠れているなど）は、領域の端に寄せる。
      *
      * @param anchorX 文字の左端
      * @param anchorTop 文字の上端
@@ -26,7 +27,7 @@ object CandidatePlacement {
     ): Position {
         val x = anchorX.coerceAtMost(areaWidth - width).coerceAtLeast(0)
         val below = anchorBottom + gap
-        val y = if (below + height <= areaBottom) below else (anchorTop - gap - height).coerceAtLeast(0)
-        return Position(x, y)
+        val y = if (below + height <= areaBottom) below else anchorTop - gap - height
+        return Position(x, y.coerceAtMost(areaBottom - height).coerceAtLeast(0))
     }
 }

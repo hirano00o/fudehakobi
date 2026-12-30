@@ -179,9 +179,10 @@ class HitoikiImeService : InputMethodService() {
 
         floatingEnabled = settings.floatingCandidates && !directField
         if (floatingEnabled) {
-            currentInputConnection?.requestCursorUpdates(
+            val accepted = currentInputConnection?.requestCursorUpdates(
                 InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
             )
+            trace { "requestCursorUpdates accepted=$accepted" }
         }
 
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
@@ -196,6 +197,11 @@ class HitoikiImeService : InputMethodService() {
                 learning = learning,
             )
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        floating?.recreateView()
+        super.onConfigurationChanged(newConfig)
     }
 
     override fun onUpdateCursorAnchorInfo(info: CursorAnchorInfo) {
@@ -366,7 +372,10 @@ class HitoikiImeService : InputMethodService() {
         val shown = state != null
         val preedit = if (rawField) state?.text else null
         val decor = window?.window?.decorView
-        val floated = state != null && floatingEnabled && decor != null && window?.isShowing == true &&
+        // ウィンドウが要求済みでない間（出し直しを頼んで待っている間を含む）は、浮かせない。
+        // 下で候補欄を隠すとウィンドウごと閉じ、浮かせた表示も一緒に消える。
+        val floated = state != null && floatingEnabled && decor != null && isShowInputRequested &&
+            window?.isShowing == true &&
             floating?.show(decor, state, japanese, preedit) == true
         if (!floated) floating?.dismiss()
         if (state != null && !floated) candidateView?.show(state, japanese, preedit)

@@ -32,6 +32,14 @@ class CandidatePlacementTest {
         assertEquals(Position(0, 548), place(-50, 500, 540))
     }
 
+    @Test fun 文字が領域の上の外にあれば上端に置く() {
+        assertEquals(Position(200, 0), place(200, -300, -260))
+    }
+
+    @Test fun 文字が領域の下の外にあれば下端に収める() {
+        assertEquals(Position(200, 1900), place(200, 2100, 2140))
+    }
+
     @Test fun 上にも収まらなければ上端に置く() {
         assertEquals(Position(200, 0), place(200, 50, 1950, height = 100))
     }
