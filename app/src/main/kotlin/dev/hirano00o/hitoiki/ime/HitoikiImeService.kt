@@ -340,7 +340,7 @@ class HitoikiImeService : InputMethodService() {
 
     private fun handleKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         // 設定画面が、絵文字の一覧を出すキーを受け取っている。こちらでは使わない。
-        if (settings.capturingEmojiKey) return super.onKeyDown(keyCode, event)
+        if (Settings.capturingEmojiKey) return super.onKeyDown(keyCode, event)
         // 絵文字の一覧は Mozc を使わないので、どの欄でも出せる。
         if (isEmojiKey(event)) {
             if (event.repeatCount == 0) toggleEmoji()

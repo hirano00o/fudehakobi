@@ -83,13 +83,13 @@ class SettingsActivity : Activity() {
         column.addView(emojiKeyLabel)
         column.addView(
             button("絵文字の一覧を出すキーを登録する") {
-                settings.capturingEmojiKey = true
+                Settings.capturingEmojiKey = true
                 showEmojiKey()
             },
         )
         column.addView(
             button("絵文字の一覧を出すキーの登録を消す") {
-                settings.capturingEmojiKey = false
+                Settings.capturingEmojiKey = false
                 settings.emojiKeyCode = 0
                 settings.emojiKeyModifiers = 0
                 showEmojiKey()
@@ -111,42 +111,53 @@ class SettingsActivity : Activity() {
 
     override fun onPause() {
         // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
-        settings.capturingEmojiKey = false
+        Settings.capturingEmojiKey = false
         showEmojiKey()
         super.onPause()
     }
 
     /**
      * 絵文字の一覧を出すキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
-     * 戻るキーは、登録せずにやめる。
+     * 戻るキーは、登録せずにやめる。ふつうの入力に使うキーは登録させず、続けて待つ。
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_UP && event.keyCode == capturedKeyCode) {
-            capturedKeyCode = 0
+        // 登録に使ったキーは、離すまでここで止める（繰り返しが試し打ちの欄に入らないように）。
+        if (capturedKeyCode != 0 && event.keyCode == capturedKeyCode) {
+            if (event.action == KeyEvent.ACTION_UP) capturedKeyCode = 0
             return true
         }
-        if (!settings.capturingEmojiKey || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
+        if (!Settings.capturingEmojiKey || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
             return super.dispatchKeyEvent(event)
         }
-        settings.capturingEmojiKey = false
-        if (event.keyCode != KeyEvent.KEYCODE_BACK) {
-            settings.emojiKeyCode = event.keyCode
-            settings.emojiKeyModifiers = KeyMapper.chordModifiers(event)
-        }
         capturedKeyCode = event.keyCode
+        when {
+            event.keyCode == KeyEvent.KEYCODE_BACK -> Settings.capturingEmojiKey = false
+
+            KeyMapper.canBeShortcut(event) -> {
+                Settings.capturingEmojiKey = false
+                settings.emojiKeyCode = event.keyCode
+                settings.emojiKeyModifiers = KeyMapper.chordModifiers(event)
+            }
+
+            else -> {
+                showEmojiKey(rejected = true)
+                return true
+            }
+        }
         showEmojiKey()
         return true
     }
 
-    private fun showEmojiKey() {
+    private fun showEmojiKey(rejected: Boolean = false) {
         val code = settings.emojiKeyCode
         val modifiers = settings.emojiKeyModifiers
         val names = MODIFIER_NAMES.filter { modifiers and it.first != 0 }.map { it.second }
         val chord = (names + KeyEvent.keyCodeToString(code)).joinToString(" + ")
         emojiKeyLabel.text = "絵文字の一覧を出すキー: " + when {
-            settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
+            rejected -> "そのキーは登録できません（ふつうの入力に使うキー）。絵文字キーを押してください（戻るでやめる）"
+            Settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
             code == 0 -> "登録なし"
-            else -> "登録済み（$chord）"
+            else -> "登録済み（$chord）。この組み合わせは、ほかの入力には使えなくなります"
         }
     }
 

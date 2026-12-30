@@ -30,9 +30,6 @@ class Settings(context: Context) {
         get() = prefs.getInt("emoji_key_modifiers", 0)
         set(v) = prefs.edit().putInt("emoji_key_modifiers", v).apply()
 
-    /** 設定画面が、絵文字の一覧を出すキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。 */
-    var capturingEmojiKey: Boolean by bool("capturing_emoji_key", false)
-
     var liveDelayMs: Int
         get() = prefs.getInt("live_delay_ms", 200)
         set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()
@@ -45,5 +42,12 @@ class Settings(context: Context) {
 
     companion object {
         const val FEEDBACK_FILE = "feedback.tsv"
+
+        /**
+         * 設定画面が、絵文字の一覧を出すキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。
+         * IME と設定画面は同じプロセスなので、変数で持つ。保存すると、途中でプロセスが落ちたときに残ってしまう。
+         */
+        @Volatile
+        var capturingEmojiKey = false
     }
 }
