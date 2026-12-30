@@ -32,10 +32,7 @@ internal class CandidateView(
     private val scroller: FrameLayout = if (vertical) {
         ScrollView(context).apply { isVerticalScrollBarEnabled = false }
     } else {
-        HorizontalScrollView(context).apply {
-            isFillViewport = true
-            isHorizontalScrollBarEnabled = false
-        }
+        HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
     }
 
     init {

@@ -99,8 +99,8 @@ internal class FloatingCandidates(private val context: Context, private val onSe
         val areaBottom = if (origin[1] > 0) origin[1] else metrics.heightPixels
         view.measure(
             MeasureSpec.makeMeasureSpec(metrics.widthPixels, MeasureSpec.AT_MOST),
-            // 縦に並べて領域より高くなるときは、領域の高さまでにして中をスクロールさせる。
-            MeasureSpec.makeMeasureSpec(areaBottom, MeasureSpec.AT_MOST),
+            // 縦に並べて高くなるときは、文字に重ならない高さまでにして中をスクロールさせる。
+            MeasureSpec.makeMeasureSpec(CandidatePlacement.maxHeight(a.top, a.bottom, areaBottom, gap), MeasureSpec.AT_MOST),
         )
         val width = view.measuredWidth
         val height = view.measuredHeight

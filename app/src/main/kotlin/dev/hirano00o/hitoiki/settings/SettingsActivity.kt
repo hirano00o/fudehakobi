@@ -68,7 +68,7 @@ class SettingsActivity : Activity() {
             },
         )
         column.addView(
-            toggle("近くに出す候補一覧を縦に並べる（オフで横 1 行）", settings.verticalCandidates) {
+            toggle("近くに出す候補一覧を縦に並べる（オフで横 1 行。画面の最下部に出すときは、いつも横 1 行）", settings.verticalCandidates) {
                 settings.verticalCandidates = it
             },
         )
