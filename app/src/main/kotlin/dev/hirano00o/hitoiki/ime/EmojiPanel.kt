@@ -16,7 +16,7 @@ internal class EmojiPanel(context: Context, private val onPick: (String) -> Unit
     private var picker: View? = null
     private var failed = false
 
-    val isShown: Boolean get() = visibility == VISIBLE
+    val isOpen: Boolean get() = visibility == VISIBLE
 
     init {
         visibility = GONE

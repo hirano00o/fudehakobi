@@ -165,14 +165,14 @@ class HitoikiImeService : InputMethodService() {
      */
     private fun toggleEmoji() {
         val panel = emojiPanel
-        if (panel?.isShown == true) {
+        if (panel?.isOpen == true) {
             panel.hide()
         } else {
             // 入力ビューは、ウィンドウを出すときに作られる。まだなければ、先に頼む。
             if (!isShowInputRequested || panel == null) requestShowSelf(0)
             pendingEmoji = emojiPanel?.show() != true
         }
-        trace { "emoji shown=${emojiPanel?.isShown} pending=$pendingEmoji ${windowState()}" }
+        trace { "emoji shown=${emojiPanel?.isOpen} pending=$pendingEmoji ${windowState()}" }
     }
 
     /** 変換中の文字があれば先に確定し、続けて絵文字を入れる。 */
