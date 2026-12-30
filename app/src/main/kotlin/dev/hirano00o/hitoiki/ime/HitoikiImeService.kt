@@ -59,6 +59,12 @@ class HitoikiImeService : InputMethodService() {
      */
     private val actedEnter = mutableSetOf<Int>()
 
+    /** 入力欄とのつながりを通して送ったキー（Backspace、Delete）。離したときも同じ道で送る。 */
+    private val sentKeys = mutableSetOf<Int>()
+
+    /** 入力の種類がない欄（ターミナルなど）。 */
+    private var noInputType = false
+
     private var japanese = true
 
     /** パスワード欄など、変換してはいけない欄。 */
@@ -189,7 +195,8 @@ class HitoikiImeService : InputMethodService() {
         directField = password
         val visiblePassword = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        rawField = type == InputType.TYPE_NULL || visiblePassword
+        noInputType = type == InputType.TYPE_NULL
+        rawField = noInputType || visiblePassword
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
@@ -350,11 +357,38 @@ class HitoikiImeService : InputMethodService() {
                 return true
             }
         }
+        if (sendThroughConnection(event)) {
+            sentKeys += keyCode
+            return true
+        }
         return super.onKeyDown(keyCode, event)
     }
 
+    /**
+     * Backspace と Delete を、入力欄とのつながり（[InputConnection]）を通して送る。送れたら true。
+     *
+     * ソフトキーボードは、削除をこのつながりで送る。そこで削除を受け取る作りのアプリでは、
+     * 物理キーボードのキーをそのまま渡しても削除として扱われない。標準の入力欄は、つながりで届いたキーを
+     * キーとして処理するので、動きは変わらない。修飾キー（Ctrl+Backspace など）と繰り返しは、そのまま伝わる。
+     *
+     * 入力の種類がない欄（ターミナルなど）は、キーをそのまま受け取る作りなので、これまでどおり渡す。
+     */
+    private fun sendThroughConnection(event: KeyEvent): Boolean {
+        val delete = event.keyCode == KeyEvent.KEYCODE_DEL || event.keyCode == KeyEvent.KEYCODE_FORWARD_DEL
+        if (!delete || noInputType) return false
+        return currentInputConnection?.sendKeyEvent(event) == true
+    }
+
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        val consumed = if (heldKeys.remove(keyCode) || actedEnter.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+        val consumed = when {
+            heldKeys.remove(keyCode) || actedEnter.remove(keyCode) -> true
+
+            // 押したときにつながりを通して送ったキー。離したときも同じ道で送る。入力欄が変わっていても送る
+            // （押したままの扱いにならないように）。送れなければ、キーのまま渡す。
+            sentKeys.remove(keyCode) -> sendThroughConnection(event) || super.onKeyUp(keyCode, event)
+
+            else -> super.onKeyUp(keyCode, event)
+        }
         traceKey("keyUp", event, japanese, consumed)
         return consumed
     }
