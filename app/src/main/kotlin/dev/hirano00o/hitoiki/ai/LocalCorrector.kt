@@ -9,6 +9,9 @@ import dev.hirano00o.hitoiki.core.Corrector
 import dev.hirano00o.hitoiki.core.ReadingMatcher
 import java.util.concurrent.Executors
 
+/** 同梱するモデルの、資産としての名前。 */
+internal const val MODEL_ASSET = "nagamochi-v1-stage2-Q5_K_M.gguf"
+
 /**
  * 推論を専用スレッドで行い、結果を [handler] のスレッドへ返す。
  * モデルがなければ何も返さず、Mozc の結果がそのまま使われる。
@@ -28,7 +31,7 @@ class LocalCorrector(
 
     init {
         executor.execute {
-            val model = Assets.extract(appContext, MODEL)
+            val model = Assets.extract(appContext, MODEL_ASSET)
             native = model?.let { NativeCorrector.load(it.path, THREADS, TIMEOUT_MS) }
             if (native == null) Log.w(TAG, "AI 補正は使えない（モデル: ${model?.path ?: "同梱なし"}）")
         }
@@ -65,10 +68,9 @@ class LocalCorrector(
 
     private companion object {
         const val TAG = "LocalCorrector"
-        const val MODEL = "nagamochi-v1-stage2-Q5_K_M.gguf"
         const val NONE = -1L
 
-        /** Pixel 9 での計測前の仮の値。scripts/bench_on_device.sh の結果で決める。 */
+        /** Pixel 9 での計測前の仮の値。設定画面の「AI 補正の速度を測る」の結果で決める。 */
         const val THREADS = 4
         const val TIMEOUT_MS = 250
     }
