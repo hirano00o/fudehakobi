@@ -107,7 +107,7 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onCreateCandidatesView(): View =
-        CandidateView(this, ::select).also { candidateView = it }
+        CandidateView(this, onSelect = ::select).also { candidateView = it }
 
     private fun select(id: Int) {
         controller?.let { handle(it.onCandidate(id)) }
@@ -182,6 +182,7 @@ class HitoikiImeService : InputMethodService() {
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        floating?.vertical = settings.verticalCandidates
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
             "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +

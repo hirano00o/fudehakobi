@@ -2,28 +2,43 @@ package dev.hirano00o.hitoiki.ime
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import dev.hirano00o.hitoiki.core.ViewState
 
-/** 画面下部の 1 行。状態、未確定文字列（アプリ側に出せないとき）、候補を並べる。 */
-internal class CandidateView(context: Context, private val onSelect: (Int) -> Unit) : HorizontalScrollView(context) {
+/**
+ * 状態、未確定文字列（アプリ側に出せないとき）、候補を並べる。
+ *
+ * [vertical] が false なら横 1 行、true なら 1 件ずつ縦に並べる。はみ出す分はスクロールする。
+ */
+internal class CandidateView(
+    context: Context,
+    private val vertical: Boolean = false,
+    private val onSelect: (Int) -> Unit,
+) : FrameLayout(context) {
     private val row = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
+        orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = dp(44)
+        minimumHeight = dp(ROW_HEIGHT_DP)
+    }
+    private val scroller: FrameLayout = if (vertical) {
+        ScrollView(context).apply { isVerticalScrollBarEnabled = false }
+    } else {
+        HorizontalScrollView(context).apply { isHorizontalScrollBarEnabled = false }
     }
 
     init {
-        isFillViewport = true
-        isHorizontalScrollBarEnabled = false
         setBackgroundColor(color(android.R.attr.colorBackground, Color.WHITE))
-        addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        scroller.addView(row, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+        addView(scroller, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
     }
 
     fun show(state: ViewState, japanese: Boolean, preedit: String?) {
@@ -49,8 +64,10 @@ internal class CandidateView(context: Context, private val onSelect: (Int) -> Un
             row.addView(v)
         }
         post {
-            focused?.let { requestChildRectangleOnScreen(row, android.graphics.Rect(it.left, 0, it.right, it.height), true) }
-                ?: scrollTo(0, 0)
+            focused?.let {
+                val rect = if (vertical) Rect(0, it.top, it.width, it.bottom) else Rect(it.left, 0, it.right, it.height)
+                scroller.requestChildRectangleOnScreen(row, rect, true)
+            } ?: scroller.scrollTo(0, 0)
         }
     }
 
@@ -72,5 +89,10 @@ internal class CandidateView(context: Context, private val onSelect: (Int) -> Un
         } finally {
             a.recycle()
         }
+    }
+
+    companion object {
+        /** 1 行の最小の高さ。 */
+        const val ROW_HEIGHT_DP = 44
     }
 }

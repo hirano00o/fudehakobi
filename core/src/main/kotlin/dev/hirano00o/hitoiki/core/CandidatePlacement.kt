@@ -30,4 +30,14 @@ object CandidatePlacement {
         val y = if (below + height <= areaBottom) below else anchorTop - gap - height
         return Position(x, y.coerceAtMost(areaBottom - height).coerceAtLeast(0))
     }
+
+    /**
+     * 文字に重ねずに置ける高さの上限。文字の下の空きと上の空きの、広いほう。
+     * 候補欄をこの高さまでにしておけば、[place] は文字の下か上に収める。
+     */
+    fun maxHeight(anchorTop: Int, anchorBottom: Int, areaBottom: Int, gap: Int): Int {
+        val below = areaBottom - (anchorBottom + gap).coerceAtLeast(0)
+        val above = (anchorTop - gap).coerceAtMost(areaBottom)
+        return maxOf(below, above, 0)
+    }
 }
