@@ -19,7 +19,15 @@ import dev.hirano00o.hitoiki.core.ViewState
 internal class FloatingCandidates(private val context: Context, private val onSelect: (Int) -> Unit) {
     private data class Anchor(val x: Int, val top: Int, val bottom: Int)
 
-    private var view = CandidateView(context, onSelect)
+    private var view = CandidateView(context, onSelect = onSelect)
+
+    /** 候補を縦に並べるか。変えると、中身を作り直す。 */
+    var vertical = false
+        set(value) {
+            if (field == value) return
+            field = value
+            recreateView()
+        }
     private val gap = (4 * context.resources.displayMetrics.density).toInt()
     private val popup = PopupWindow(view, WRAP_CONTENT, WRAP_CONTENT).apply {
         // IME のウィンドウは画面の下端にある。その外（上）に出すので、親の範囲で切り取らせない。
@@ -59,7 +67,7 @@ internal class FloatingCandidates(private val context: Context, private val onSe
     /** 画面の向きや配色が変わった。色と大きさを取り直すために、中身を作り直す。位置は覚えたままにする。 */
     fun recreateView() {
         dismiss()
-        view = CandidateView(context, onSelect)
+        view = CandidateView(context, vertical, onSelect)
         popup.contentView = view
     }
 
@@ -91,7 +99,8 @@ internal class FloatingCandidates(private val context: Context, private val onSe
         val areaBottom = if (origin[1] > 0) origin[1] else metrics.heightPixels
         view.measure(
             MeasureSpec.makeMeasureSpec(metrics.widthPixels, MeasureSpec.AT_MOST),
-            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+            // 縦に並べて領域より高くなるときは、領域の高さまでにして中をスクロールさせる。
+            MeasureSpec.makeMeasureSpec(areaBottom, MeasureSpec.AT_MOST),
         )
         val width = view.measuredWidth
         val height = view.measuredHeight
