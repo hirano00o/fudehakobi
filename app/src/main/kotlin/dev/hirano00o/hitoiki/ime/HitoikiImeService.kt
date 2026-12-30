@@ -42,7 +42,8 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
-    private val emojiPanel by lazy { EmojiPanel(this, { recordEmoji }, ::pickEmoji) }
+    private val emojiPanelLazy = lazy { EmojiPanel(this, { recordEmoji }, ::pickEmoji) }
+    private val emojiPanel by emojiPanelLazy
     private var emojiKeyCode = 0
     private var emojiKeyModifiers = 0
 
@@ -96,7 +97,7 @@ class HitoikiImeService : InputMethodService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         floating?.dismiss()
-        emojiPanel.hide()
+        if (emojiPanelLazy.isInitialized()) emojiPanel.hide()
         engine?.sync()
         corrector?.close()
         super.onDestroy()
@@ -222,6 +223,8 @@ class HitoikiImeService : InputMethodService() {
         secretField = directField || visiblePassword
 
         floatingEnabled = settings.floatingCandidates && !directField
+        // 前の欄で頼んだまま出せなかった絵文字の一覧を、後から出さない。同じ欄の入力のやり直しでは残す。
+        if (!restarting) pendingEmoji = false
         emojiKeyCode = settings.emojiKeyCode
         emojiKeyModifiers = settings.emojiKeyModifiers
         floating?.vertical = settings.verticalCandidates

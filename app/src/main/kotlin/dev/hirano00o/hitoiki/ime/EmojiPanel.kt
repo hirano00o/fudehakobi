@@ -7,6 +7,7 @@ import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.LinearLayout
@@ -45,22 +46,12 @@ internal class EmojiPanel(
         val p = popup ?: return false
         val metrics = parent.resources.displayMetrics
         val margin = (MARGIN_DP * metrics.density).toInt()
-        val origin = IntArray(2).also(parent::getLocationOnScreen)
-        // IME のウィンドウより上に収める。ウィンドウの位置がまだ決まっていなければ、画面の高さを使う。
-        val areaBottom = (if (origin[1] > 0) origin[1] else metrics.heightPixels) - (BOTTOM_GAP_DP * metrics.density).toInt()
+        val origin = ImePopup.origin(parent)
+        val areaBottom = ImePopup.areaBottom(parent, origin) - (BOTTOM_GAP_DP * metrics.density).toInt()
         val width = metrics.widthPixels - margin * 2
         val height = minOf((HEIGHT_DP * metrics.density).toInt(), areaBottom - margin)
         if (height <= 0) return false
-        // 位置は、親のウィンドウの左上からの相対で渡す。
-        val x = margin - origin[0]
-        val y = areaBottom - height - origin[1]
-        if (p.isShowing) {
-            p.update(x, y, width, height)
-        } else {
-            p.width = width
-            p.height = height
-            p.showAtLocation(parent, Gravity.NO_GRAVITY, x, y)
-        }
+        with(ImePopup) { p.placeOnScreen(parent, origin, margin, areaBottom - height, width, height) }
         return true
     }
 
@@ -71,6 +62,8 @@ internal class EmojiPanel(
     /** 画面の向きや配色が変わった。色と大きさを取り直すために、次に出すときに作り直す。 */
     fun reset() {
         hide()
+        // 中のピッカーは、枠から外して手放す。
+        (popup?.contentView as? ViewGroup)?.removeAllViews()
         popup = null
         failed = false
     }
@@ -104,7 +97,9 @@ internal class EmojiPanel(
                             text = "✕"
                             contentDescription = "絵文字の一覧を閉じる"
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, TITLE_SP)
-                            setPadding(pad * 2, pad, pad * 2, pad)
+                            gravity = Gravity.CENTER
+                            minWidth = (CLOSE_DP * density).toInt()
+                            minHeight = (CLOSE_DP * density).toInt()
                             setOnClickListener { hide() }
                         },
                     )
@@ -119,12 +114,7 @@ internal class EmojiPanel(
                 LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f),
             )
         }
-        PopupWindow(frame, WRAP_CONTENT, WRAP_CONTENT).apply {
-            // IME のウィンドウは画面の下端にある。その外（上）に出すので、親の範囲で切り取らせない。
-            isClippingEnabled = false
-            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
-            elevation = ELEVATION_DP * density
-        }
+        ImePopup.create(frame, ELEVATION_DP * density)
     } catch (e: RuntimeException) {
         // テーマの属性が足りないなどで、部品を作れないことがある。IME ごと落とさない。
         failed = true
@@ -161,8 +151,11 @@ internal class EmojiPanel(
         const val HEIGHT_DP = 360
         const val MARGIN_DP = 16
 
-        /** 画面の下端（ジェスチャーの操作の帯）との間。 */
+        /** 一覧の下端と、IME のウィンドウの上端（ウィンドウがなければ画面の下端）との間。 */
         const val BOTTOM_GAP_DP = 32
+
+        /** ✕ の押せる範囲の一辺。 */
+        const val CLOSE_DP = 48
         const val PADDING_DP = 8
         const val CORNER_DP = 24f
         const val ELEVATION_DP = 8f
