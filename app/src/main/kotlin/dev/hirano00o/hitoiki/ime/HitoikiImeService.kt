@@ -364,7 +364,8 @@ class HitoikiImeService : InputMethodService() {
 
             KeyRoute.RAW -> false
         }
-        if (route != KeyRoute.RAW) trace { "pass route=$route handled=$handled" }
+        // パスワードなどの欄では、キーの記録（[traceKey]）と同じく出さない。削除の回数が分かってしまう。
+        if (route != KeyRoute.RAW && !secretField) trace { "pass route=$route handled=$handled" }
         return handled || super.onKeyDown(keyCode, event)
     }
 
