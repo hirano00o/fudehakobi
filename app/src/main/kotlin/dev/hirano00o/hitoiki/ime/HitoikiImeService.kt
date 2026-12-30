@@ -43,6 +43,9 @@ class HitoikiImeService : InputMethodService() {
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
     private var emojiPanel: EmojiPanel? = null
+
+    /** 選んだ絵文字を「最近使った絵文字」に覚えてよい欄か。学習を止めている欄とパスワードなどの欄では覚えない。 */
+    private var recordEmoji = false
     private var floating: FloatingCandidates? = null
 
     /** 候補欄を、入力中の文字の近くに出す設定か。入力欄を選んだときに読む。 */
@@ -124,7 +127,7 @@ class HitoikiImeService : InputMethodService() {
     override fun onCreateInputView(): View = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         addView(createGuide())
-        addView(EmojiPanel(context, ::pickEmoji).also { emojiPanel = it })
+        addView(EmojiPanel(context, { recordEmoji }, ::pickEmoji).also { emojiPanel = it })
     }
 
     private fun createGuide(): View = LinearLayout(this).apply {
@@ -227,6 +230,7 @@ class HitoikiImeService : InputMethodService() {
 
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val learning = settings.learning && !private
+        recordEmoji = learning && !secretField
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
         controller?.let {
