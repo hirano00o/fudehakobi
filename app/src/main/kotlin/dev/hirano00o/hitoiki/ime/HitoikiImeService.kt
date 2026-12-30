@@ -51,6 +51,14 @@ class HitoikiImeService : InputMethodService() {
     /** 入力欄が、Enter に動作（送信、完了、検索など）を割り当てている。 */
     private var enterAction = false
 
+    /**
+     * 動作を実行した Enter。離したときのキーをアプリに渡さない。
+     *
+     * 「次へ」の動作では、離す前に入力欄が移る。[heldKeys] は入力欄が変わると空にするので、別に持つ。
+     * 離したキーが移った先の欄に届くと、その欄がさらに次へ移ってしまう。
+     */
+    private val actedEnter = mutableSetOf<Int>()
+
     private var japanese = true
 
     /** パスワード欄など、変換してはいけない欄。 */
@@ -326,12 +334,13 @@ class HitoikiImeService : InputMethodService() {
      */
     private fun passToApp(keyCode: Int, event: KeyEvent): Boolean {
         val enter = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
-        if (enter && event.hasNoModifiers() && enterAction) {
+        // 入力欄とつながっていないときは、キーのまま渡す（sendDefaultEditorAction は、つながっていなくても true を返す）。
+        if (enter && event.hasNoModifiers() && enterAction && currentInputConnection != null) {
             // 押したままの繰り返しでは、動作を繰り返さない。
             val acted = event.repeatCount > 0 || sendDefaultEditorAction(true)
             trace { "enter action=$acted" }
             if (acted) {
-                heldKeys += keyCode
+                actedEnter += keyCode
                 return true
             }
         }
@@ -339,7 +348,7 @@ class HitoikiImeService : InputMethodService() {
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        val consumed = if (heldKeys.remove(keyCode)) true else super.onKeyUp(keyCode, event)
+        val consumed = if (heldKeys.remove(keyCode) || actedEnter.remove(keyCode)) true else super.onKeyUp(keyCode, event)
         traceKey("keyUp", event, japanese, consumed)
         return consumed
     }
