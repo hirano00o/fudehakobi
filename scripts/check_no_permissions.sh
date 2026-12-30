@@ -6,8 +6,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# 依存物が足した権限を取り除く指定（tools:node="remove" を同じ行に書いたもの）だけは通す。
-if grep -n '<uses-permission' app/src/main/AndroidManifest.xml | grep -v 'tools:node="remove"'; then
+# 依存物が足した権限を取り除く指定は、この 1 行だけを通す。
+# shellcheck disable=SC2016  # ${applicationId} は Gradle が置き換える文字列で、ここでは展開しない
+allowed='    <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />'
+if grep '<uses-permission' app/src/main/AndroidManifest.xml | grep -vxF "$allowed"; then
   echo "AndroidManifest.xml に uses-permission がある" >&2
   exit 1
 fi
@@ -19,6 +21,14 @@ if [[ $# -ge 1 ]]; then
   permissions=$("$aapt2" dump permissions "$1")
   if grep 'permission' <<<"$permissions"; then
     echo "APK が権限を宣言している" >&2
+    exit 1
+  fi
+  # 依存物の emoji2 は、起動時に Google Play 開発者サービスから絵文字のフォントを取り込む処理を持つ。
+  # 入っていないこと（入るなら AndroidManifest.xml で止めてあること）を確かめる。
+  manifest=$("$aapt2" dump xmltree --file AndroidManifest.xml "$1")
+  grep -E 'E: (provider|receiver|service|activity)|name\(0x01010003\)="androidx' <<<"$manifest" || true
+  if grep 'EmojiCompatInitializer' <<<"$manifest"; then
+    echo "APK が、絵文字のフォントを取り込む処理を含んでいる" >&2
     exit 1
   fi
 fi

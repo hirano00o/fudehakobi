@@ -5,7 +5,7 @@
     <!--
         依存物の androidx.core が足す権限を、APK から取り除く（足すのではない）。
         Android 13 より前で、ブロードキャストの受け取りを自分のアプリに限るための権限。
-        取り除く指定は 1 行で書く。scripts/check_no_permissions.sh が、それ以外の uses-permission を通さない。
+        scripts/check_no_permissions.sh は、下の uses-permission の 1 行だけを通す。書き方を変えるときは、合わせて直す。
     -->
     <permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
     <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" tools:node="remove" />
