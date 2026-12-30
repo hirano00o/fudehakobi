@@ -42,7 +42,7 @@ class HitoikiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
-    private var emojiPanel: EmojiPanel? = null
+    private val emojiPanel by lazy { EmojiPanel(this, { recordEmoji }, ::pickEmoji) }
     private var emojiKeyCode = 0
     private var emojiKeyModifiers = 0
 
@@ -96,6 +96,7 @@ class HitoikiImeService : InputMethodService() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         floating?.dismiss()
+        emojiPanel.hide()
         engine?.sync()
         corrector?.close()
         super.onDestroy()
@@ -127,12 +128,6 @@ class HitoikiImeService : InputMethodService() {
      * フリック入力は未実装なので、別の IME へ切り替えられるようにする。
      */
     override fun onCreateInputView(): View = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(createGuide())
-        addView(EmojiPanel(context, { recordEmoji }, ::pickEmoji).also { emojiPanel = it })
-    }
-
-    private fun createGuide(): View = LinearLayout(this).apply {
         guideView = this
         updateGuide()
         orientation = LinearLayout.VERTICAL
@@ -166,18 +161,28 @@ class HitoikiImeService : InputMethodService() {
     }
 
     /**
-     * 絵文字の一覧を出し入れする。IME のウィンドウが閉じていれば、出すよう頼む。
+     * 絵文字の一覧を出し入れする。一覧は IME のウィンドウに付けて浮かせるので、ウィンドウが閉じていれば
+     * 出すよう頼み、開いたときに出す（[showPendingEmoji]）。
      */
     private fun toggleEmoji() {
-        val panel = emojiPanel
-        if (panel?.isOpen == true) {
-            panel.hide()
+        if (emojiPanel.isOpen) {
+            emojiPanel.hide()
         } else {
-            // 入力ビューは、ウィンドウを出すときに作られる。まだなければ、先に頼む。
-            if (!isShowInputRequested || panel == null) requestShowSelf(0)
-            pendingEmoji = emojiPanel?.show() != true
+            pendingEmoji = !showEmoji()
+            if (pendingEmoji) requestShowSelf(0)
         }
-        trace { "emoji shown=${emojiPanel?.isOpen} pending=$pendingEmoji ${windowState()}" }
+        trace { "emoji shown=${emojiPanel.isOpen} pending=$pendingEmoji ${windowState()}" }
+    }
+
+    /** 出せたら true。IME のウィンドウが出ていなければ出せない。 */
+    private fun showEmoji(): Boolean {
+        val decor = window?.window?.decorView
+        return decor != null && isShowInputRequested && window?.isShowing == true && emojiPanel.show(decor)
+    }
+
+    /** 絵文字キーを押したときに IME のウィンドウが閉じていた。開いたので出す。 */
+    private fun showPendingEmoji() {
+        if (pendingEmoji && showEmoji()) pendingEmoji = false
     }
 
     /** 変換中の文字があれば先に確定し、続けて絵文字を入れる。 */
@@ -249,6 +254,7 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         floating?.recreateView()
+        emojiPanel.reset()
         super.onConfigurationChanged(newConfig)
     }
 
@@ -281,11 +287,7 @@ class HitoikiImeService : InputMethodService() {
         updateGuide()
         // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
         showSelfRequested = false
-        // 絵文字キーを押したときに入力ビューがまだなかった。作られたので出す。
-        if (pendingEmoji) {
-            pendingEmoji = false
-            emojiPanel?.show()
-        }
+        showPendingEmoji()
         trace { "startInputView ${windowState()}" }
     }
 
@@ -296,13 +298,14 @@ class HitoikiImeService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        showPendingEmoji()
         trace { "windowShown ${windowState()}" }
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
         floating?.dismiss()
-        emojiPanel?.hide()
+        emojiPanel.hide()
         pendingEmoji = false
         trace { "windowHidden ${windowState()}" }
     }
