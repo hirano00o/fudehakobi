@@ -334,10 +334,16 @@ class HitoikiImeService : InputMethodService() {
      */
     private fun passToApp(keyCode: Int, event: KeyEvent): Boolean {
         val enter = keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER
+        if (event.repeatCount == 0) {
+            // 前の Enter を離したキーが届かなかった。残しておくと、次に渡した Enter を離したキーを消してしまう。
+            actedEnter -= keyCode
+        } else if (keyCode in actedEnter) {
+            // 動作を実行した Enter を押したまま。「次へ」で移った先の欄に、繰り返しのキーを渡さない。
+            return true
+        }
         // 入力欄とつながっていないときは、キーのまま渡す（sendDefaultEditorAction は、つながっていなくても true を返す）。
         if (enter && event.hasNoModifiers() && enterAction && currentInputConnection != null) {
-            // 押したままの繰り返しでは、動作を繰り返さない。
-            val acted = event.repeatCount > 0 || sendDefaultEditorAction(true)
+            val acted = sendDefaultEditorAction(true)
             trace { "enter action=$acted" }
             if (acted) {
                 actedEnter += keyCode
