@@ -78,7 +78,7 @@ data class UserWord private constructor(
 
         /**
          * 読みをひらがなと半角の英数記号にそろえて、語を作る。登録できない語（読みか単語が空、長すぎる、
-         * 読みにひらがなと英数記号のほかの字がある、タブか改行を含む）なら null。
+         * 読みにひらがなと英数記号のほかの字がある、タブか改行を含む、文字として壊れている）なら null。
          */
         fun of(reading: String, word: String, pos: UserWordPos = UserWordPos.NOUN, comment: String = ""): UserWord? {
             val normalized = normalizeReading(reading)
@@ -94,7 +94,19 @@ data class UserWord private constructor(
             return existing + added.filter { seen.add(Triple(it.reading, it.word, it.pos)) }
         }
 
-        private fun fits(s: String) = s.toByteArray(Charsets.UTF_8).size <= MAX_BYTES && !LINE_BREAK_OR_TAB.containsMatchIn(s)
+        private fun fits(s: String) =
+            s.toByteArray(Charsets.UTF_8).size <= MAX_BYTES && !LINE_BREAK_OR_TAB.containsMatchIn(s) && !hasLoneSurrogate(s)
+
+        /** 対になっていないサロゲートがあると、UTF-8 にできない。Mozc は UTF-8 として正しくない語を読まない。 */
+        private fun hasLoneSurrogate(s: String): Boolean {
+            var i = 0
+            while (i < s.length) {
+                val code = s.codePointAt(i)
+                if (code in Char.MIN_SURROGATE.code..Char.MAX_SURROGATE.code) return true
+                i += Character.charCount(code)
+            }
+            return false
+        }
 
         /** 全角の英数記号を半角に、半角カタカナを全角に、カタカナをひらがなにする。 */
         private fun normalizeReading(reading: String): String =
@@ -117,9 +129,13 @@ data class UserWord private constructor(
  *
  * 書き出しは Google 日本語入力（Mozc）の形式（読み、単語、品詞、コメント）。取り込みは、その形式と、
  * Gboard の単語リストの形式（読み、単語、言語。先頭の行が `# Gboard Dictionary version:1`）を読む。
+ *
+ * `#` で始まる行はコメントとして飛ばす（Mozc の取り込みと同じ）。そのため、読みが `#` で始まる語は、
+ * 書き出せても取り込めない。
  */
 object UserDictionaryText {
     /**
+     * @property words 読めた語。読み、単語、品詞が同じ語は、最初の 1 つだけ（Mozc も読み込みのときにまとめる）
      * @property skipped 列が足りないか、登録できない語だったので、飛ばした行の数
      * @property posReplaced 品詞が分からなかったので、名詞にした語の数
      */
@@ -151,7 +167,7 @@ object UserDictionaryText {
             if (pos == null) posReplaced++
             words += word
         }
-        return Imported(words, skipped, posReplaced)
+        return Imported(UserWord.merge(emptyList(), words), skipped, posReplaced)
     }
 
     fun format(words: List<UserWord>): String =

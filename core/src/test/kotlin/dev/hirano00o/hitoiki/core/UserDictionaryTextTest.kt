@@ -104,7 +104,26 @@ class UserDictionaryTextTest {
         assertNull(UserWord.of("あ", "亜\t井"))
         assertNull(UserWord.of("あ", "亜", comment = "1 行目\n2 行目"))
         assertNull(UserWord.of("あ".repeat(101), "亜"))
+        assertNull(UserWord.of("あ", "亜\uD83D"))
+        assertNull(UserWord.of("あ", "亜", comment = "\uDE00"))
         assertNull(UserWord.of("あ", "亜".repeat(101)))
+    }
+
+    @Test fun 絵文字のような対になったサロゲートは登録できる() {
+        assertEquals("\uD83D\uDE00", UserWord.of("えがお", "\uD83D\uDE00")?.word)
+    }
+
+    @Test fun 読みと単語と品詞が同じ行は最初の1つだけ読む() {
+        val result = UserDictionaryText.parse("あ\t亜\t名詞\t1 つ目\nあ\t亜\t名詞\t2 つ目\nあ\t亜\t人名\n")
+
+        assertEquals(listOf(word("あ", "亜", comment = "1 つ目"), word("あ", "亜", UserWordPos.PERSONAL_NAME)), result.words)
+        assertEquals(0, result.skipped)
+    }
+
+    @Test fun シャープで始まる読みの語は書き出せても取り込めない() {
+        val text = UserDictionaryText.format(listOf(word("#tag", "タグ")))
+
+        assertEquals(emptyList<UserWord>(), UserDictionaryText.parse(text).words)
     }
 
     @Test fun 長さはUTF8の300バイトまで() {
