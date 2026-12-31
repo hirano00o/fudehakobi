@@ -20,6 +20,7 @@ import java.io.IOException
 class UserDictionaryActivity : Activity() {
     private lateinit var store: UserDictionaryStore
     private lateinit var listed: ArrayAdapter<String>
+    private lateinit var list: ListView
     private lateinit var message: TextView
     private var words: List<UserWord> = emptyList()
 
@@ -51,10 +52,14 @@ class UserDictionaryActivity : Activity() {
             }
         }
         message = TextView(this)
-        listed = ArrayAdapter(this, android.R.layout.simple_list_item_1, ArrayList<String>())
-        val list = ListView(this).apply {
+        listed = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, ArrayList<String>())
+        list = ListView(this).apply {
             adapter = listed
-            setOnItemClickListener { _, _, position, _ -> confirmDelete(words[position]) }
+            choiceMode = ListView.CHOICE_MODE_MULTIPLE
+        }
+        val deleteChosen = Button(this).apply {
+            text = "選んだ語を消す"
+            setOnClickListener { confirmDeleteChosen() }
         }
         val deleteAll = Button(this).apply {
             text = "登録した語をすべて消す"
@@ -64,8 +69,9 @@ class UserDictionaryActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
             listOf(reading, word, pos, register, message).forEach(::addView)
-            addView(TextView(context).apply { text = "登録した語（押すと消せます）" })
+            addView(TextView(context).apply { text = "登録した語（押して選ぶと、まとめて消せます）" })
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(deleteChosen)
             addView(deleteAll)
         }
         // 余白を付けた枠を挟む。システムのバーを避ける処理が、中身の余白を上書きしないようにする。
@@ -76,7 +82,7 @@ class UserDictionaryActivity : Activity() {
             show(store.load())
         } catch (_: IOException) {
             // 読めないまま保存すると、いまある語を失う。
-            listOf(register, list, deleteAll).forEach { it.isEnabled = false }
+            listOf(register, list, deleteChosen, deleteAll).forEach { it.isEnabled = false }
             message.text = "辞書を読めませんでした。登録と削除はできません。"
         }
     }
@@ -96,10 +102,16 @@ class UserDictionaryActivity : Activity() {
         return save(merged, "登録しました。次に入力欄を選んだときから使えます。")
     }
 
-    private fun confirmDelete(target: UserWord) {
+    private fun confirmDeleteChosen() {
+        val checked = list.checkedItemPositions
+        val chosen = words.indices.filter { checked[it] }.toSet()
+        if (chosen.isEmpty()) {
+            message.text = "消す語を、一覧から押して選んでください。"
+            return
+        }
         AlertDialog.Builder(this)
-            .setMessage("「${describe(target)}」を消しますか。")
-            .setPositiveButton("消す") { _, _ -> save(words - target, "消しました。") }
+            .setMessage("選んだ ${chosen.size} 個の語を消しますか。")
+            .setPositiveButton("消す") { _, _ -> save(words.filterIndexed { index, _ -> index !in chosen }, "消しました。") }
             .setNegativeButton("やめる", null)
             .show()
     }
@@ -128,6 +140,8 @@ class UserDictionaryActivity : Activity() {
 
     private fun show(updated: List<UserWord>) {
         words = updated
+        // 並びが変わるので、前の選択を残さない。
+        list.clearChoices()
         listed.clear()
         listed.addAll(updated.map(::describe))
     }
