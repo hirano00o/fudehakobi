@@ -9,6 +9,10 @@ data class LiveConversionConfig(
     val maxCorrectionReading: Int = 64,
     /** false のとき採否を記録せず、記録済みの採否も使わない（学習を止めた入力欄）。 */
     val learning: Boolean = true,
+    /** 「、」「。」を打ったら、そこまでを確定する。 */
+    val commitOnPunctuation: Boolean = true,
+    /** 「！」「？」を打ったら、そこまでを確定する。 */
+    val commitOnExclamation: Boolean = true,
 )
 
 enum class Phase { IDLE, COMPOSING, LIVE, SELECTING }
@@ -32,6 +36,13 @@ data class KeyResult(val consumed: Boolean, val commit: String, val view: ViewSt
  *
  * 打鍵が止まると、こちらから SPACE を送って Mozc を変換状態にする（[Phase.LIVE]）。
  * 続きが打たれたら ESCAPE で入力中へ戻してから、そのキーを送る。
+ *
+ * 句読点（設定によっては感嘆符と疑問符も）は文の切れ目として扱い、そこまでを確定する。
+ * 続きを打つたびに前の文まで変換し直さないためで、次の 3 つの場面がある。
+ *  - 変換の表示中に句読点を打つ: 表示と句読点を確定する
+ *  - 句読点で終わる読みの続きを打つ: 句読点までを確定してから、続きを受け取る
+ *  - 句読点だけを打つ: すぐに確定する
+ * 変換の前に打った句読点は読みに入れたままにする。打鍵が止まれば、句読点まで含めて AI 補正を頼める。
  * すべてのメソッドを同じスレッドから呼ぶこと。
  */
 class LiveConversionController(
@@ -85,11 +96,15 @@ class LiveConversionController(
             feedback.undoAccept(justAccepted)
         }
         cancelPending()
-        return when (phase) {
+        val result = when (phase) {
             Phase.LIVE -> onLiveKey(key)
             Phase.COMPOSING -> onComposingKey(key)
             else -> forward(key)
         }
+        if (key.char == null || phase != Phase.COMPOSING || !commitsAt(output.reading.singleOrNull())) return result
+        // 句読点だけの入力は、変換を待たずに確定する。
+        timer.cancel()
+        return result.then(forward(ImeKey.of(SpecialKey.ENTER)))
     }
 
     fun onCandidate(id: Int): KeyResult {
@@ -124,8 +139,9 @@ class LiveConversionController(
     }
 
     private fun onComposingKey(key: ImeKey): KeyResult {
-        // 自動変換を待たずに Enter を押しても、待った場合と同じ結果を確定する。
-        if (key.special == SpecialKey.ENTER && !key.ctrl && !key.shift && liveEligible()) {
+        // 自動変換を待たずに Enter を押しても、句読点の続きを打っても、待った場合と同じ結果を確定する。
+        val enter = key.special == SpecialKey.ENTER && !key.ctrl && !key.shift
+        if ((enter || continuesAfterMark(key)) && liveEligible()) {
             if (startLive(requestCorrection = false)) return onLiveKey(key)
         }
         return forward(key)
@@ -143,6 +159,9 @@ class LiveConversionController(
                 correctionDismissed = true
                 KeyResult(true, "", view)
             }
+
+            continuesAfterMark(key) || typesMark(key) ->
+                onLiveKey(ImeKey.of(SpecialKey.ENTER)).then(forward(key))
 
             // 文字の追加・削除と ESC は、かなの状態に戻してから処理する。
             (key.char != null && !key.ctrl && !key.alt) || key.special in EDITING_KEYS -> {
@@ -164,6 +183,25 @@ class LiveConversionController(
             }
         }
     }
+
+    /** 句読点で終わる読みの続きを打った。 */
+    private fun continuesAfterMark(key: ImeKey): Boolean = key.isText && commitsAt(output.reading.lastOrNull())
+
+    /** 句読点を打った。数字の直後の「.」「,」は、Mozc が小数点や桁区切りとして扱うので、句読点にしない。 */
+    private fun typesMark(key: ImeKey): Boolean =
+        key.isText && commitsAt(MARK_OF_KEY[key.char]) && output.reading.lastOrNull()?.isDigit() != true
+
+    /** [mark] を打ったら確定する設定か。 */
+    private fun commitsAt(mark: Char?): Boolean = when (mark) {
+        '、', '。' -> config.commitOnPunctuation
+        '！', '？' -> config.commitOnExclamation
+        else -> false
+    }
+
+    private val ImeKey.isText: Boolean get() = char != null && !ctrl && !alt
+
+    /** 続けて行った 2 つの操作の結果を、1 打鍵の結果にまとめる。 */
+    private fun KeyResult.then(next: KeyResult) = KeyResult(next.consumed, commit + next.commit, next.view)
 
     private fun forward(key: ImeKey): KeyResult {
         val edits = key.char != null || key.special == SpecialKey.BACKSPACE || key.special == SpecialKey.DELETE
@@ -270,5 +308,8 @@ class LiveConversionController(
 
     private companion object {
         val EDITING_KEYS = setOf(SpecialKey.BACKSPACE, SpecialKey.DELETE, SpecialKey.ESCAPE)
+
+        /** ローマ字入力で句読点になるキー。 */
+        val MARK_OF_KEY = mapOf(',' to '、', '.' to '。', '!' to '！', '?' to '？')
     }
 }

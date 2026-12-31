@@ -286,6 +286,8 @@ class HitoikiImeService : InputMethodService() {
                 liveDelayMs = settings.liveDelayMs.toLong(),
                 correction = settings.correction,
                 learning = learning,
+                commitOnPunctuation = settings.commitOnPunctuation,
+                commitOnExclamation = settings.commitOnExclamation,
             )
         }
     }
