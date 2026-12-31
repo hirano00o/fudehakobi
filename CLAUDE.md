@@ -16,7 +16,7 @@ Android 向けの日本語 IME。最初に `docs/status.md`（何が未確認か
 
 ```bash
 scripts/fetch_deps.sh                      # 依存物の取得（SKIP_MODEL=1 でモデルを省く）
-scripts/build_mozc.sh                      # libmozc.so と mozc.data
+scripts/build_mozc.sh                      # libmozc.so と mozc.data（辞書に語を足す scripts/add_dictionary_words.py を中で呼ぶ）
 ./gradlew :core:test                       # 状態機械のテスト
 ./gradlew :app:assembleDebug
 scripts/lint.sh                            # ktlint、shellcheck、actionlint、権限なしの確認（CI と同じ）

@@ -13,6 +13,8 @@ command -v bazelisk >/dev/null || { echo "bazelisk がない" >&2; exit 1; }
 cd third_party/mozc/src
 
 python3 build_tools/update_deps.py --noqt
+# アプリの辞書と同じ語で確かめられるように、追加の語を辞書データへ足す（mozc_server は辞書を内蔵する）。
+python3 "$ROOT/scripts/add_dictionary_words.py"
 
 targets=(//unix/emacs:mozc_emacs_helper //server:mozc_server)
 flags=(--config oss_linux --config release_build)
