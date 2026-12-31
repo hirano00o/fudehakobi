@@ -46,3 +46,11 @@ scripts/    依存物の取得、Mozc のビルド、端末での速度計測
 ```
 
 設計の理由は [docs/design.md](docs/design.md)、第三者のソフトウェアとモデルは [THIRD_PARTY.md](THIRD_PARTY.md) を参照。
+
+## ライセンス
+
+このリポジトリのコードと文書は [Apache License 2.0](LICENSE) で提供する。Copyright 2026 hirano00o
+
+Gradle Wrapper（`gradlew`、`gradlew.bat`、`gradle/wrapper/`）は Gradle のもので、著作権者は別（ライセンスは同じ Apache License 2.0）。
+
+APK に同梱する第三者のソフトウェアとモデルには、それぞれのライセンスが適用される（[THIRD_PARTY.md](THIRD_PARTY.md)）。
