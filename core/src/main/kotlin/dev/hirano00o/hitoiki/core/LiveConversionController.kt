@@ -31,6 +31,11 @@ data class ViewState(
 /** 1 打鍵の結果。[consumed] が false のキーはアプリへ渡す。 */
 data class KeyResult(val consumed: Boolean, val commit: String, val view: ViewState)
 
+/** 打ったキーの並び（英小文字）から、英字の表記（GitHub など）を引く。なければ null。 */
+fun interface EnglishWords {
+    fun find(typed: String): String?
+}
+
 /**
  * 遅延付きライブ変換、AI 補正、採否の学習をまとめる状態機械。Android には依存しない。
  *
@@ -43,6 +48,10 @@ data class KeyResult(val consumed: Boolean, val commit: String, val view: ViewSt
  *  - 句読点で終わる読みの続きを打つ: 句読点までを確定してから、続きを受け取る
  *  - 句読点だけを打つ: すぐに確定する
  * 変換の前に打った句読点は読みに入れたままにする。打鍵が止まれば、句読点まで含めて AI 補正を頼める。
+ *
+ * 英単語の綴りをローマ字入力で打つと、かなにならない字が残る（github は「ぎてゅｂ」）。Mozc は読みで辞書を
+ * 引くので、ここから英字の表記は出せない。打鍵が止まったら、打ったキーの並びで [words] を引き、あれば
+ * その表記を表示する。Mozc は入力中のままで、表示だけを差し替える。
  * すべてのメソッドを同じスレッドから呼ぶこと。
  */
 class LiveConversionController(
@@ -53,12 +62,19 @@ class LiveConversionController(
     private val leftContext: () -> String = { "" },
     /** タイマーや AI の応答で表示が変わったときに呼ばれる。打鍵の結果は戻り値で返す。 */
     private val onAsyncUpdate: (ViewState) -> Unit = {},
+    private val words: EnglishWords = EnglishWords { null },
 ) {
     var config = LiveConversionConfig()
 
     private var phase = Phase.IDLE
     private var output = EngineOutput()
     private var correction: String? = null
+
+    /** 読みの代わりに表示している英字の表記。入力中（[Phase.COMPOSING]）の間だけ入る。 */
+    private var english: String? = null
+
+    /** いまの読みを作った英小文字のキーの並び。ほかのキーが混ざって分からなくなったら null。 */
+    private var typed: String? = ""
     private var requestId = 0L
     private var pendingId: Long? = null
 
@@ -74,17 +90,21 @@ class LiveConversionController(
     val view: ViewState
         get() {
             val c = correction
+            val e = english
+            // 英字の表記も、自動変換の結果と同じ見た目で出す。
+            val shown = if (e != null) Phase.LIVE else phase
             val segments = when {
+                e != null -> listOf(Segment(e, output.reading))
                 phase == Phase.LIVE && c != null -> listOf(Segment(c, output.reading))
                 phase == Phase.LIVE -> output.segments.map { it.copy(highlighted = false) }
                 else -> output.segments
             }
             return ViewState(
-                phase = phase,
+                phase = shown,
                 segments = segments,
-                cursor = if (phase == Phase.LIVE) segments.sumOf { it.value.length } else output.cursor,
-                candidates = if (phase == Phase.LIVE) emptyList() else output.candidates,
-                focusedCandidate = if (phase == Phase.LIVE) null else output.focusedCandidate,
+                cursor = if (shown == Phase.LIVE) segments.sumOf { it.value.length } else output.cursor,
+                candidates = if (shown == Phase.LIVE) emptyList() else output.candidates,
+                focusedCandidate = if (shown == Phase.LIVE) null else output.focusedCandidate,
                 corrected = c != null,
             )
         }
@@ -111,6 +131,7 @@ class LiveConversionController(
         cancelPending()
         lastAccepted = null
         correction = null
+        english = null
         return apply(engine.selectCandidate(id), edited = false)
     }
 
@@ -135,10 +156,28 @@ class LiveConversionController(
 
     private fun onKeyWithoutFlush(key: ImeKey): KeyResult {
         cancelPending()
+        english?.let { return commitOurselves(it) }
         return if (phase == Phase.LIVE) onLiveKey(key) else forward(key)
     }
 
     private fun onComposingKey(key: ImeKey): KeyResult {
+        val word = english
+        english = null
+        if (word != null) {
+            val plain = !key.ctrl && !key.shift && !key.alt
+            when {
+                // Shift や Ctrl と一緒でも、表示しているものを確定する。Mozc に送ると、かなが確定される。
+                key.special == SpecialKey.ENTER -> return commitOurselves(word)
+
+                // かなに戻す。自動変換の ESC と同じく、次の編集まで出し直さない。
+                plain && key.special == SpecialKey.ESCAPE -> {
+                    liveSuppressed = true
+                    return KeyResult(true, "", view)
+                }
+
+                typesMark(key) -> return commitOurselves(word).then(forward(key))
+            }
+        }
         // 自動変換を待たずに Enter を押しても、句読点の続きを打っても、待った場合と同じ結果を確定する。
         val enter = key.special == SpecialKey.ENTER && !key.ctrl && !key.shift
         if ((enter || continuesAfterMark(key)) && liveEligible()) {
@@ -210,7 +249,17 @@ class LiveConversionController(
 
     private fun forward(key: ImeKey): KeyResult {
         val edits = key.char != null || key.special == SpecialKey.BACKSPACE || key.special == SpecialKey.DELETE
-        return apply(engine.sendKey(key), edited = edits)
+        val out = engine.sendKey(key)
+        val letter = key.char?.takeIf { key.isText && it in 'a'..'z' }
+        typed = when {
+            letter == null -> null
+
+            // Mozc が前の内容を確定して、このキーから新しい入力を始めた。
+            out.committed.isNotEmpty() -> letter.toString()
+
+            else -> typed?.plus(letter)
+        }
+        return apply(out, edited = edits)
     }
 
     private fun apply(out: EngineOutput, edited: Boolean): KeyResult {
@@ -230,8 +279,26 @@ class LiveConversionController(
             timer.schedule(config.liveDelayMs) {
                 if (phase == Phase.COMPOSING && startLive(requestCorrection = true)) onAsyncUpdate(view)
             }
+        } else if (phase == Phase.COMPOSING && englishWord() != null) {
+            timer.schedule(config.liveDelayMs) {
+                english = englishWord()?.takeIf { phase == Phase.COMPOSING }
+                if (english != null) onAsyncUpdate(view)
+            }
         }
         return KeyResult(out.consumed, out.committed, view)
+    }
+
+    /**
+     * いまの読みの代わりに出す英字の表記。かなにならない字が残っていて、打ったキーの並びが一覧にあるときだけ。
+     * 残っているのが末尾の「ｎ」だけなら出さない。「ん」を打つ途中と区別できない。
+     */
+    private fun englishWord(): String? {
+        val keys = typed ?: return null
+        if (!config.liveConversion || liveSuppressed || output.alphanumeric) return null
+        val reading = output.reading
+        if (output.cursor != output.text.length || reading.lastOrNull() !in ROMAN) return null
+        if (reading.last() == 'ｎ' && reading.dropLast(1).none { it in ROMAN }) return null
+        return words.find(keys)
     }
 
     private fun liveEligible(): Boolean =
@@ -239,7 +306,7 @@ class LiveConversionController(
             output.reading.length >= config.minLiveReading &&
             output.cursor == output.text.length &&
             // 子音を打っている途中では変換しない。Mozc は未確定のローマ字を全角で返す。
-            output.reading.last() !in 'ａ'..'ｚ' &&
+            output.reading.last() !in ROMAN &&
             // 英数の入力の間は、Space が変換ではなく空白になる。
             !output.alphanumeric
 
@@ -249,7 +316,7 @@ class LiveConversionController(
         output = out
         if (!out.converting) {
             // 想定外の応答。変換せず、エンジンが返した状態に合わせる。
-            phase = if (out.segments.isEmpty()) Phase.IDLE else Phase.COMPOSING
+            if (out.segments.isEmpty()) clearState() else phase = Phase.COMPOSING
             return out != before
         }
         phase = Phase.LIVE
@@ -281,15 +348,21 @@ class LiveConversionController(
 
     private fun commitCorrection(text: String, learn: Boolean): KeyResult {
         val key = feedbackKey(text)
-        // Mozc には AI の結果を確定する手段がないので、入力を取り消してから自分で確定する。
-        engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
-        engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
-        clearState()
+        val result = commitOurselves(text)
         if (learn) {
             feedback.accept(key)
             lastAccepted = key
             engine.learn(key.reading, text)
         }
+        return result
+    }
+
+    /** Mozc には、こちらで決めた文字列を確定する手段がない。入力を取り消してから、自分で確定する。 */
+    private fun commitOurselves(text: String): KeyResult {
+        // 変換中なら 1 回目で入力中に戻り、2 回目で入力が消える。入力中なら 1 回目で消える。
+        engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
+        engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
+        clearState()
         return KeyResult(true, text, view)
     }
 
@@ -307,6 +380,8 @@ class LiveConversionController(
         phase = Phase.IDLE
         output = EngineOutput()
         correction = null
+        english = null
+        typed = ""
         liveSuppressed = false
         correctionDismissed = false
     }
@@ -317,5 +392,8 @@ class LiveConversionController(
         /** ローマ字入力で句読点になるキー。 */
         val MARK_OF_KEY = mapOf(',' to '、', '.' to '。', '!' to '！', '?' to '？')
         val NUMBER_SEPARATORS = setOf(',', '.')
+
+        /** Mozc が、かなにならないローマ字を読みに残すときの字（全角の英小文字）。 */
+        val ROMAN = 'ａ'..'ｚ'
     }
 }

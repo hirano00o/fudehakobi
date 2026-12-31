@@ -31,7 +31,7 @@ class MozcIntegrationTest {
         val e = MozcHelperEngine.start()
         assumeAvailable("mozc_emacs_helper", MozcHelperEngine.REQUIRE_ENV, e)
         engine = e
-        c = LiveConversionController(e!!, corrector, feedback, timer)
+        c = LiveConversionController(e!!, corrector, feedback, timer, words = WORDS::get)
     }
 
     @After fun tearDown() {
@@ -142,6 +142,32 @@ class MozcIntegrationTest {
         assertEquals("１０，０００", c.view.segments.joinToString("") { it.reading })
     }
 
+    @Test fun 英字の綴りを打って止まると一覧の表記を出しEnterで確定する() {
+        assertEquals("ぎてゅｂ", type("github").view.text)
+        timer.fire()
+        assertEquals("GitHub", c.view.text)
+        assertEquals("GitHub", press(SpecialKey.ENTER).commit)
+        // Mozc に入力を残さない。
+        assertFalse(press(SpecialKey.ENTER).consumed)
+
+        type("vim"); timer.fire()
+        assertEquals("vim。", type(".").commit)
+        assertEquals(Phase.IDLE, c.view.phase)
+    }
+
+    @Test fun 英字の表記の表示中に続きを打つとかなに戻りSpaceでMozcの変換に進む() {
+        type("github"); timer.fire()
+        assertEquals("ぎてゅぶ", type("u").view.text)
+        press(SpecialKey.ESCAPE); press(SpecialKey.ESCAPE)
+        type("github"); timer.fire()
+        assertEquals(Phase.SELECTING, press(SpecialKey.SPACE).view.phase)
+    }
+
+    @Test fun 末尾のnだけがかなにならない綴りでは英字の表記を出さない() {
+        assertEquals("てｎ", type("ten").view.text)
+        assertFalse(timer.pending)
+    }
+
     @Test fun BackspaceとESCで読みに戻る() {
         type("kyouha"); timer.fire()
         assertEquals("きょう", press(SpecialKey.BACKSPACE).view.text)
@@ -173,6 +199,10 @@ class MozcIntegrationTest {
     @Test fun 未入力のEnterとBackspaceはアプリへ渡す() {
         assertFalse(press(SpecialKey.ENTER).consumed)
         assertFalse(press(SpecialKey.BACKSPACE).consumed)
+    }
+
+    private companion object {
+        val WORDS = mapOf("github" to "GitHub", "vim" to "vim", "ten" to "TEN")
     }
 }
 

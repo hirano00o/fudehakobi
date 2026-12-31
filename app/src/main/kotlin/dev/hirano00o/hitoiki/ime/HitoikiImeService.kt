@@ -22,6 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import dev.hirano00o.hitoiki.LearningData
 import dev.hirano00o.hitoiki.ai.LocalCorrector
+import dev.hirano00o.hitoiki.core.EnglishWordList
 import dev.hirano00o.hitoiki.core.FeedbackStore
 import dev.hirano00o.hitoiki.core.KeyResult
 import dev.hirano00o.hitoiki.core.KeyRoute
@@ -32,6 +33,7 @@ import dev.hirano00o.hitoiki.core.Timer
 import dev.hirano00o.hitoiki.core.ViewState
 import dev.hirano00o.hitoiki.mozc.MozcEngine
 import dev.hirano00o.hitoiki.settings.Settings
+import java.io.IOException
 
 /** 物理キーボード用の IME。変換の状態は [LiveConversionController] が持ち、ここは Android との橋渡しだけをする。 */
 class HitoikiImeService : InputMethodService() {
@@ -83,6 +85,9 @@ class HitoikiImeService : InputMethodService() {
     /** onKeyDown で受け取ったキーは、対応する onKeyUp も受け取る。 */
     private val heldKeys = HashSet<Int>()
 
+    @Volatile
+    private var englishWords: EnglishWordList? = null
+
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
@@ -104,8 +109,21 @@ class HitoikiImeService : InputMethodService() {
             timer = HandlerTimer(handler),
             leftContext = { leftContext },
             onAsyncUpdate = { render("", it) },
+            words = { englishWords?.find(it) },
         )
+        loadEnglishWords()
         clearLearningIfPending()
+    }
+
+    /** 英字の表記の一覧を読む。数万行あるので、別のスレッドで読む。読み終えるまでと、同梱していないときは使わない。 */
+    private fun loadEnglishWords() {
+        Thread {
+            englishWords = try {
+                assets.open(ENGLISH_WORDS).bufferedReader().useLines { EnglishWordList(it) }
+            } catch (_: IOException) {
+                null
+            }
+        }.start()
     }
 
     /**
@@ -636,6 +654,7 @@ class HitoikiImeService : InputMethodService() {
 
     private companion object {
         const val TAG = "HitoikiIme"
+        const val ENGLISH_WORDS = "english_words.txt"
 
         /** KeyEvent の公開されていない META_CAP_LOCKED。大文字か小文字かが分かるので、記録から除く。 */
         const val META_CAP_LOCKED = 0x100

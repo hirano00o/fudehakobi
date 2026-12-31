@@ -19,7 +19,9 @@ class LiveConversionControllerTest {
     private val feedback = FeedbackStore(null)
     private val updates = mutableListOf<ViewState>()
     private var leftContext = "雑誌"
-    private val c = LiveConversionController(engine, corrector, feedback, timer, { leftContext }, { updates += it })
+    private val words = mapOf("github" to "GitHub", "vim" to "vim", "ten" to "TEN")
+    private val c =
+        LiveConversionController(engine, corrector, feedback, timer, { leftContext }, { updates += it }, words::get)
 
     private val key = FeedbackStore.Key("にのります", "に乗ります", "に載ります")
 
@@ -369,5 +371,133 @@ class LiveConversionControllerTest {
         assertEquals("", r.commit)
         assertEquals("にのります。ね", r.view.text)
         assertTrue(engine.commits.isEmpty())
+    }
+
+    @Test fun 英字の綴りを打って止まると一覧の表記を出しEnterで確定する() {
+        assertEquals("ぎてゅｂ", type("github").view.text)
+        timer.fire()
+        assertEquals("GitHub", updates.last().text)
+        assertEquals(Phase.LIVE, updates.last().phase)
+        assertFalse(updates.last().corrected)
+        assertTrue(corrector.requests.isEmpty())
+
+        val r = press(SpecialKey.ENTER)
+        assertEquals("GitHub", r.commit)
+        assertTrue(r.consumed)
+        assertEquals(Phase.IDLE, r.view.phase)
+        // Mozc には確定させず、履歴にも加えない。
+        assertTrue(engine.commits.isEmpty())
+        assertTrue(engine.learned.isEmpty())
+        // Mozc に入力を残さない。
+        assertFalse(press(SpecialKey.ENTER).consumed)
+    }
+
+    @Test fun 英字の表記の表示中はShiftやCtrlと一緒のEnterでも表記を確定する() {
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.onKey(ImeKey.of(SpecialKey.ENTER, shift = true)).commit)
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.onKey(ImeKey.of(SpecialKey.ENTER, ctrl = true)).commit)
+        assertTrue(engine.commits.isEmpty())
+    }
+
+    @Test fun 候補を選んでいる間に打ち始めた綴りは新しく数える() {
+        type("にのります"); timer.fire(); press(SpecialKey.SPACE)
+        assertEquals(Phase.SELECTING, c.view.phase)
+        // Mozc が選んだ候補を確定して、g から新しい入力を始める。
+        assertEquals("に載ります", type("g").commit)
+        type("ithub"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+    }
+
+    @Test fun 句読点で確定した後に打った綴りは新しく数える() {
+        type("にのります"); timer.fire(); type(".")
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+        // 句読点で終わる読みの続きとして打ち始めたときも同じ。
+        press(SpecialKey.ENTER)
+        type("にのります.")
+        assertEquals("に乗ります。", type("g").commit)
+        type("ithub"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+    }
+
+    @Test fun 英字の表記の表示中に続きを打つとかなに戻る() {
+        type("github"); timer.fire()
+        val r = type("u")
+        assertEquals("", r.commit)
+        assertEquals("ぎてゅぶ", r.view.text)
+        assertEquals(Phase.COMPOSING, r.view.phase)
+    }
+
+    @Test fun 英字の表記の表示中のSpaceはMozcの変換に進む() {
+        type("github"); timer.fire()
+        val r = press(SpecialKey.SPACE)
+        assertEquals("", r.commit)
+        assertEquals("ぎてゅｂ", r.view.text)
+        assertEquals(Phase.SELECTING, r.view.phase)
+    }
+
+    @Test fun 英字の表記の表示中のESCはかなに戻し次の編集まで出さない() {
+        type("vim"); timer.fire()
+        assertEquals("vim", c.view.text)
+        val r = press(SpecialKey.ESCAPE)
+        assertTrue(r.consumed)
+        assertEquals("ゔぃｍ", r.view.text)
+        assertEquals(Phase.COMPOSING, r.view.phase)
+        assertFalse(timer.pending)
+        assertEquals("ゔぃｍ", press(SpecialKey.ENTER).commit)
+    }
+
+    @Test fun 英字の表記の表示中に句読点を打つと表記と句読点を確定する() {
+        type("github"); timer.fire()
+        val r = type(".")
+        assertEquals("GitHub。", r.commit)
+        assertEquals(Phase.IDLE, r.view.phase)
+        assertEquals(listOf("。"), engine.commits)
+    }
+
+    @Test fun commitDisplayedは表示中の英字の表記を確定する() {
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.commitDisplayed())
+        assertTrue(c.isIdle)
+    }
+
+    @Test fun 一覧にない綴りでは何もしない() {
+        assertEquals("ぎｔ", type("git").view.text)
+        assertFalse(timer.pending)
+    }
+
+    @Test fun かなにならない字が末尾のnだけなら英字の表記を出さない() {
+        // 「ん」を打つ途中と区別できない。
+        assertEquals("てｎ", type("ten").view.text)
+        assertFalse(timer.pending)
+    }
+
+    @Test fun 打ち直した綴りでは英字の表記を出さない() {
+        // Backspace が消すのはかな 1 字で、キー 1 つとは限らない。打ったキーの並びが分からなくなる。
+        type("githubb"); press(SpecialKey.BACKSPACE)
+        assertEquals("ぎてゅｂ", c.view.text)
+        assertFalse(timer.pending)
+    }
+
+    @Test fun 確定した後の綴りは新しく数える() {
+        type("にのります"); timer.fire(); press(SpecialKey.ENTER)
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+        // かなの後に続けた綴りは、全体が一覧にないので出さない。
+        press(SpecialKey.ENTER)
+        type("に"); type("github")
+        assertFalse(timer.pending)
+    }
+
+    @Test fun ライブ変換を切っているときと英数の入力の間は英字の表記を出さない() {
+        c.config = c.config.copy(liveConversion = false)
+        type("github")
+        assertFalse(timer.pending)
+        c.reset()
+        c.config = c.config.copy(liveConversion = true)
+        engine.alphanumeric = true
+        type("github")
+        assertFalse(timer.pending)
     }
 }
