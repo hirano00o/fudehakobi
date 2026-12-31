@@ -141,6 +141,5 @@ Pixel 9 Pro（CPU 8 個）、nagamochi v1 Stage 2（Q5_K_M）、例文 5 つを 
 - 学習内容の消去を設定画面に加える（Mozc 側は `MozcEngine.clearHistory`、採否は `FeedbackStore.clear`）
 - `i8mm` 非対応の端末への対応（いまは起動時に落ちる）
 - THIRD_PARTY.md の内容をアプリ内に表示する
-- このリポジトリ自体のライセンスを決める
 - フリック入力
 - 名前の重複と商標の確認
