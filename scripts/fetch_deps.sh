@@ -45,7 +45,7 @@ fetch_git https://github.com/ggml-org/llama.cpp.git "$LLAMA_COMMIT" third_party/
 
 # Java のコード生成に使う定義だけを写す。
 mkdir -p app/src/main/proto/protocol
-for f in commands config candidate_window engine_builder; do
+for f in commands config candidate_window engine_builder user_dictionary_storage; do
   cp "third_party/mozc/src/protocol/$f.proto" app/src/main/proto/protocol/
 done
 

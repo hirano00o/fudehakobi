@@ -1,6 +1,7 @@
 package dev.hirano00o.hitoiki.settings
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
@@ -8,8 +9,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -19,6 +18,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import dev.hirano00o.hitoiki.LearningData
 import dev.hirano00o.hitoiki.ai.CorrectorBenchmark
 import dev.hirano00o.hitoiki.ime.KeyMapper
 
@@ -65,6 +65,26 @@ class SettingsActivity : Activity() {
             settings.correctionTimeoutMs,
         ) { settings.correctionTimeoutMs = it }
         column.addView(toggle("学習（変換履歴と AI 補正の採否）", settings.learning) { settings.learning = it })
+        val cleared = TextView(this)
+        column.addView(
+            button("学習内容を消す") {
+                AlertDialog.Builder(this)
+                    .setMessage("変換履歴、AI 補正の採否、最近使った絵文字を消します。元に戻せません。")
+                    .setPositiveButton("消す") { _, _ ->
+                        settings.clearLearningPending = true
+                        // IME が動いていなければ、ここで消せるものだけ消す。変換履歴は、次に IME が動いたときに消える。
+                        Settings.clearLearningNow?.invoke() ?: LearningData.clear(this)
+                        cleared.text = if (settings.clearLearningPending) {
+                            "AI 補正の採否と最近使った絵文字を消しました。変換履歴は、次にひといきで入力するときに消します。"
+                        } else {
+                            "学習内容を消しました。"
+                        }
+                    }
+                    .setNegativeButton("やめる", null)
+                    .show()
+            },
+        )
+        column.addView(cleared)
         column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
         column.addView(
             toggle("候補一覧を入力中の文字の近くに出す（オフ、または対応していないアプリでは画面の最下部）", settings.floatingCandidates) {
@@ -93,6 +113,7 @@ class SettingsActivity : Activity() {
                 showEmojiKey()
             },
         )
+        column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
@@ -105,16 +126,7 @@ class SettingsActivity : Activity() {
         benchmarkResult = TextView(this).apply { setTextIsSelectable(true) }
         column.addView(benchmarkResult)
 
-        setContentView(
-            ScrollView(this).apply {
-                addView(column)
-                setOnApplyWindowInsetsListener { v: View, insets: WindowInsets ->
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                    insets
-                }
-            },
-        )
+        setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
 
     override fun onPause() {

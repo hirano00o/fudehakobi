@@ -88,6 +88,12 @@ data class UserWord private constructor(
             return UserWord(normalized, word, pos, comment)
         }
 
+        /** [added] のうち、読み、単語、品詞が同じ語がまだないものだけを、[existing] の後ろに足す。 */
+        fun merge(existing: List<UserWord>, added: List<UserWord>): List<UserWord> {
+            val seen = existing.mapTo(HashSet()) { Triple(it.reading, it.word, it.pos) }
+            return existing + added.filter { seen.add(Triple(it.reading, it.word, it.pos)) }
+        }
+
         private fun fits(s: String) =
             s.toByteArray(Charsets.UTF_8).size <= MAX_BYTES && !LINE_BREAK_OR_TAB.containsMatchIn(s) && !hasLoneSurrogate(s)
 
@@ -161,7 +167,7 @@ object UserDictionaryText {
             if (pos == null) posReplaced++
             words += word
         }
-        return Imported(words.distinctBy { Triple(it.reading, it.word, it.pos) }, skipped, posReplaced)
+        return Imported(UserWord.merge(emptyList(), words), skipped, posReplaced)
     }
 
     fun format(words: List<UserWord>): String =
