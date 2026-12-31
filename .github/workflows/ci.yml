@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/mozc-host
-          key: mozc-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh') }}
+          key: mozc-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       - name: 依存物の取得
         if: steps.mozc.outputs.cache-hit != 'true'
         run: SKIP_MODEL=1 scripts/fetch_deps.sh
@@ -99,7 +99,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh') }}
+          key: bazel-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
         env:
@@ -132,6 +132,8 @@ jobs:
       - name: 変換制御のテスト（固定した版の Mozc）
         env:
           HITOIKI_REQUIRE_MOZC: 1
+          # このジョブの Mozc は、自作の顔文字を足した辞書を持つ。足した顔文字が候補に出ることも確かめる。
+          HITOIKI_ADDED_EMOTICONS: 1
         # :app を構成しない（NDK の取得を避ける）。
         run: ./gradlew :core:test --configure-on-demand --tests '*MozcIntegrationTest'
 

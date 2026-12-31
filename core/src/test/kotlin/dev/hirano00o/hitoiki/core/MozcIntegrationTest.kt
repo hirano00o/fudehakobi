@@ -3,6 +3,8 @@ package dev.hirano00o.hitoiki.core
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.BufferedReader
@@ -50,6 +52,15 @@ class MozcIntegrationTest {
         assertEquals("きょうはいいてんきです", corrector.requests.last().reading)
         assertEquals("今日はいい天気です", press(SpecialKey.ENTER).commit)
         assertEquals(Phase.IDLE, c.view.phase)
+    }
+
+    /** 自作の顔文字（data/emoticons.tsv）。足した辞書の Mozc で動かすときだけ確かめる。 */
+    @Test fun 足した顔文字は読みの候補に出る() {
+        assumeTrue("自作の顔文字を足した辞書ではない", System.getenv("HITOIKI_ADDED_EMOTICONS") == "1")
+        type("gakkuri"); timer.fire()
+        // 顔文字は候補の後ろのほうに入る。Space で候補を順に送って探す。
+        val shown = generateSequence { press(SpecialKey.SPACE).view.text }.take(30).toList()
+        assertTrue("候補: $shown", "_| ̄|○" in shown)
     }
 
     @Test fun 大文字で始めた英字の途中で止まっても空白が入らない() {
