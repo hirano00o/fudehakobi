@@ -9,13 +9,13 @@ class UserDictionaryTextTest {
         UserWord.of(reading, word, pos, comment)!!
 
     @Test fun Google日本語入力の形式を読む() {
-        val text = "そうそうのふりーれん\t葬送のフリーレン\t固有名詞\t漫画\nきょう\t今日\t名詞\n"
+        val text = "せいせいえーあい\t生成AI\t固有名詞\t新語\nきょう\t今日\t名詞\n"
 
         val result = UserDictionaryText.parse(text)
 
         assertEquals(
             listOf(
-                word("そうそうのふりーれん", "葬送のフリーレン", UserWordPos.PROPER_NOUN, "漫画"),
+                word("せいせいえーあい", "生成AI", UserWordPos.PROPER_NOUN, "新語"),
                 word("きょう", "今日"),
             ),
             result.words,
@@ -76,19 +76,19 @@ class UserDictionaryTextTest {
 
     @Test fun 書き出したものを読むと元に戻る() {
         val words = listOf(
-            word("そうそうのふりーれん", "葬送のフリーレン", UserWordPos.PROPER_NOUN, "漫画"),
+            word("せいせいえーあい", "生成AI", UserWordPos.PROPER_NOUN, "新語"),
             word("かお", "(^_^)", UserWordPos.EMOTICON),
             word("よろ", "よろしく", UserWordPos.NO_POS),
         )
 
         val text = UserDictionaryText.format(words)
 
-        assertEquals("そうそうのふりーれん\t葬送のフリーレン\t固有名詞\t漫画\nかお\t(^_^)\t顔文字\t\nよろ\tよろしく\t品詞なし\t\n", text)
+        assertEquals("せいせいえーあい\t生成AI\t固有名詞\t新語\nかお\t(^_^)\t顔文字\t\nよろ\tよろしく\t品詞なし\t\n", text)
         assertEquals(words, UserDictionaryText.parse(text).words)
     }
 
     @Test fun 読みはひらがなと半角の英数記号にそろえる() {
-        assertEquals("ふりーれん", word("フリーレン", "x").reading)
+        assertEquals("かーてん", word("カーテン", "x").reading)
         assertEquals("abc1", word("ａｂｃ１", "x").reading)
         assertEquals("がぎ", word("ｶﾞｷﾞ", "x").reading)
         assertEquals("ゔ", word("ヴ", "x").reading)

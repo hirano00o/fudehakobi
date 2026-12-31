@@ -27,7 +27,7 @@ class UserDictionaryStoreTest {
 
     @Test fun 保存したものを読むと元に戻る() {
         val words = listOf(
-            word("そうそうのふりーれん", "葬送のフリーレン", UserWordPos.PROPER_NOUN, "漫画"),
+            word("せいせいえーあい", "生成AI", UserWordPos.PROPER_NOUN, "新語"),
             word("かお", "(^_^)", UserWordPos.EMOTICON),
             word("よろ", "よろしく", UserWordPos.NO_POS),
         )
