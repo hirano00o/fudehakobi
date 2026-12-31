@@ -56,8 +56,8 @@ class MozcIntegrationTest {
     /** 辞書に足した語（scripts/add_dictionary_words.py）。足した辞書の Mozc で動かすときだけ確かめる。 */
     @Test fun 辞書に足した語は一度に変換できる() {
         assumeTrue("追加の語を足した辞書ではない", System.getenv("HITOIKI_ADDED_WORDS") == "1")
-        type("seiseie-ai"); timer.fire()
-        assertEquals("生成AI", c.view.text)
+        type("nikyotennseikatu"); timer.fire()
+        assertEquals("二拠点生活", c.view.text)
         // 優先度を下げて足しているので、もとからある語の変換は変わらない。
         press(SpecialKey.ENTER)
         type("hayamaruna"); timer.fire()
