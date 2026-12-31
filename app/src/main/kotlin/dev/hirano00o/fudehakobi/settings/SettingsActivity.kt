@@ -5,9 +5,12 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -20,17 +23,24 @@ import android.widget.Switch
 import android.widget.TextView
 import dev.hirano00o.fudehakobi.LearningData
 import dev.hirano00o.fudehakobi.ai.CorrectorBenchmark
+import dev.hirano00o.fudehakobi.ime.KeyChord
 import dev.hirano00o.fudehakobi.ime.KeyMapper
 
 class SettingsActivity : Activity() {
     private lateinit var settings: Settings
-    private lateinit var emojiKeyLabel: TextView
+    private lateinit var tryOut: EditText
+    private val shortcutLabels = mutableMapOf<Shortcut, TextView>()
+
+    /** 登録するキーを受け取っている最中の、キーの役目。 */
+    private var capturing: Shortcut? = null
+
+    /** 速度の測定を出す版（debug）でだけ入る。 */
     private lateinit var benchmarkResult: TextView
 
     /** 速度を測っている最中だけ入る。 */
     private var benchmark: CorrectorBenchmark? = null
 
-    /** 絵文字の一覧を出すキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
+    /** 登録するキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
     private var capturedKeyCode = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +52,7 @@ class SettingsActivity : Activity() {
             setPadding(pad, pad, pad, pad)
         }
 
+        section(column, "はじめに")
         column.addView(
             button("1. ふではこびを有効にする") {
                 startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -52,8 +63,11 @@ class SettingsActivity : Activity() {
                 getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             },
         )
-        column.addView(EditText(this).apply { hint = "ここで試し打ち（Ctrl+Space で日本語／英数）" })
+        tryOut = EditText(this)
+        column.addView(tryOut)
+        column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
+        section(column, "変換")
         column.addView(toggle("ライブ変換", settings.liveConversion) { settings.liveConversion = it })
         slider(column, "変換までの待ち時間", 0, 1000, settings.liveDelayMs) { settings.liveDelayMs = it }
         column.addView(
@@ -64,6 +78,9 @@ class SettingsActivity : Activity() {
         column.addView(
             toggle("「！」「？」でそこまでを確定する", settings.commitOnExclamation) { settings.commitOnExclamation = it },
         )
+        column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
+
+        section(column, "AI 補正")
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         slider(
             column,
@@ -72,6 +89,8 @@ class SettingsActivity : Activity() {
             Settings.CORRECTION_TIMEOUT_MAX_MS,
             settings.correctionTimeoutMs,
         ) { settings.correctionTimeoutMs = it }
+
+        section(column, "学習")
         column.addView(toggle("学習（変換履歴と AI 補正の採否）", settings.learning) { settings.learning = it })
         val cleared = TextView(this)
         column.addView(
@@ -93,7 +112,8 @@ class SettingsActivity : Activity() {
             },
         )
         column.addView(cleared)
-        column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
+
+        section(column, "候補一覧")
         column.addView(
             toggle("候補一覧を入力中の文字の近くに出す（オフ、または対応していないアプリでは画面の最下部）", settings.floatingCandidates) {
                 settings.floatingCandidates = it
@@ -104,26 +124,38 @@ class SettingsActivity : Activity() {
                 settings.verticalCandidates = it
             },
         )
-        emojiKeyLabel = TextView(this)
-        showEmojiKey()
-        column.addView(emojiKeyLabel)
-        column.addView(
-            button("絵文字の一覧を出すキーを登録する") {
-                Settings.capturingEmojiKey = true
-                showEmojiKey()
-            },
-        )
-        column.addView(
-            button("絵文字の一覧を出すキーの登録を消す") {
-                Settings.capturingEmojiKey = false
-                settings.emojiKeyCode = 0
-                settings.emojiKeyModifiers = 0
-                showEmojiKey()
-            },
-        )
-        column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
-        column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
+        section(column, "キーの割り当て")
+        for (shortcut in Shortcut.entries) {
+            column.addView(TextView(this).also { shortcutLabels[shortcut] = it })
+            column.addView(button("${shortcut.title}を登録する") { capture(shortcut) })
+            column.addView(
+                button(shortcut.resetLabel) {
+                    capture(null)
+                    showShortcuts(blocked = shortcut.takeUnless(::reset))
+                },
+            )
+        }
+        showShortcuts()
+
+        section(column, "辞書")
+        column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
+
+        // 速度の測定は開発のためのもの。配る版（release）には出さない。
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) addBenchmark(column)
+
+        setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
+    }
+
+    override fun onPause() {
+        // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
+        capture(null)
+        stopBenchmark()
+        super.onPause()
+    }
+
+    private fun addBenchmark(column: LinearLayout) {
+        section(column, "速度の測定")
         column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
         column.addView(
             button("速度の結果をコピーする") {
@@ -133,16 +165,6 @@ class SettingsActivity : Activity() {
         )
         benchmarkResult = TextView(this).apply { setTextIsSelectable(true) }
         column.addView(benchmarkResult)
-
-        setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
-    }
-
-    override fun onPause() {
-        // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
-        Settings.capturingEmojiKey = false
-        showEmojiKey()
-        stopBenchmark()
-        super.onPause()
     }
 
     /** 決まった例文で測る。入力した内容は使わない。測っている間に打つと、結果が遅く出る。 */
@@ -172,8 +194,8 @@ class SettingsActivity : Activity() {
     }
 
     /**
-     * 絵文字の一覧を出すキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
-     * 戻るキーは、登録せずにやめる。ふつうの入力に使うキーは登録させず、続けて待つ。
+     * 登録するキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
+     * 戻るキーは、登録せずにやめる。登録できないキーは登録させず、続けて待つ。
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // 登録に使ったキーは、離すまでここで止める（繰り返しが試し打ちの欄に入らないように）。
@@ -181,39 +203,100 @@ class SettingsActivity : Activity() {
             if (event.action == KeyEvent.ACTION_UP) capturedKeyCode = 0
             return true
         }
-        if (!Settings.capturingEmojiKey || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
+        val shortcut = capturing
+        if (shortcut == null || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
             return super.dispatchKeyEvent(event)
         }
         capturedKeyCode = event.keyCode
+        val chord = KeyMapper.chord(event)
+        // ほかの役目に使っているキーは登録させない。いつもその役目になるキー（全角／半角キーなど）も含む。
         when {
-            event.keyCode == KeyEvent.KEYCODE_BACK -> Settings.capturingEmojiKey = false
+            event.keyCode == KeyEvent.KEYCODE_BACK -> capture(null)
 
-            KeyMapper.canBeShortcut(event) -> {
-                Settings.capturingEmojiKey = false
-                settings.emojiKeyCode = event.keyCode
-                settings.emojiKeyModifiers = KeyMapper.chordModifiers(event)
+            (Shortcut.entries - shortcut).none { it.fixedKeyCode == event.keyCode } &&
+                chord.canRegister(KeyMapper.isPlainInput(event), takenByOthers(shortcut)) -> {
+                store(shortcut, chord)
+                capture(null)
             }
 
-            else -> {
-                showEmojiKey(rejected = true)
-                return true
-            }
+            else -> showShortcuts(rejected = true)
         }
-        showEmojiKey()
         return true
     }
 
-    private fun showEmojiKey(rejected: Boolean = false) {
-        val code = settings.emojiKeyCode
-        val modifiers = settings.emojiKeyModifiers
-        val names = MODIFIER_NAMES.filter { modifiers and it.first != 0 }.map { it.second }
-        val chord = (names + KeyEvent.keyCodeToString(code)).joinToString(" + ")
-        emojiKeyLabel.text = "絵文字の一覧を出すキー: " + when {
-            rejected -> "そのキーは登録できません（ふつうの入力に使うキー）。絵文字キーを押してください（戻るでやめる）"
-            Settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
-            code == 0 -> "登録なし"
-            else -> "登録済み（$chord）。この組み合わせは、ほかの入力には使えなくなります"
+    /** [shortcut] のキーを受け取り始める。null なら、受け取りをやめる。 */
+    private fun capture(shortcut: Shortcut?) {
+        capturing = shortcut
+        Settings.capturingKey = shortcut != null
+        showShortcuts()
+    }
+
+    private fun stored(shortcut: Shortcut): KeyChord? = when (shortcut) {
+        Shortcut.TOGGLE -> settings.toggleKey
+        Shortcut.EMOJI -> settings.emojiKey
+    }
+
+    private fun store(shortcut: Shortcut, chord: KeyChord?) = when (shortcut) {
+        Shortcut.TOGGLE -> settings.toggleKey = chord ?: KeyChord.DEFAULT_TOGGLE
+        Shortcut.EMOJI -> settings.emojiKey = chord
+    }
+
+    /** [shortcut] のほかの役目に登録している組み合わせ。 */
+    private fun takenByOthers(shortcut: Shortcut): List<KeyChord> = (Shortcut.entries - shortcut).mapNotNull(::stored)
+
+    /**
+     * [shortcut] を初めの設定に戻す。初めの設定の組み合わせをほかの役目に登録していたら、戻さずに false を返す
+     * （同じ組み合わせが 2 つの役目に付くのを防ぐ）。
+     */
+    private fun reset(shortcut: Shortcut): Boolean {
+        val initial = shortcut.initial
+        if (initial != null && !initial.canRegister(plainInput = true, takenByOthers(shortcut))) return false
+        store(shortcut, initial)
+        return true
+    }
+
+    /** [rejected] は、押されたキーを登録できなかったとき。[blocked] は、初めの設定に戻せなかった役目。 */
+    private fun showShortcuts(rejected: Boolean = false, blocked: Shortcut? = null) {
+        for ((shortcut, label) in shortcutLabels) {
+            val chord = stored(shortcut)
+            label.text = "${shortcut.title}: " + when {
+                shortcut == blocked ->
+                    "初めの設定に戻せません。その組み合わせを、ほかのキーに登録しています（いまは ${chord?.let(::name)}）"
+
+                shortcut == capturing && rejected ->
+                    "そのキーは登録できません（ふつうの入力に使うキーか、ほかに登録したキー）。${shortcut.prompt}（戻るでやめる）"
+
+                shortcut == capturing -> "${shortcut.prompt}（戻るでやめる）"
+
+                chord == null -> "登録なし"
+
+                chord == shortcut.initial -> "${name(chord)}（初めの設定）"
+
+                else -> "登録済み（${name(chord)}）。この組み合わせは、ほかの入力には使えなくなります"
+            }
         }
+        tryOut.hint = "ここで試し打ち（${name(settings.toggleKey)} で日本語／英数）"
+    }
+
+    private fun name(chord: KeyChord): String {
+        val modifiers = MODIFIER_NAMES.filter { chord.modifiers and it.first != 0 }.map { it.second }
+        return (modifiers + KeyEvent.keyCodeToString(chord.code).removePrefix("KEYCODE_")).joinToString(" + ")
+    }
+
+    /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
+    private fun section(column: LinearLayout, title: String) {
+        val density = resources.displayMetrics.density
+        // 最初の見出しの上は、画面の余白だけにする。
+        val above = if (column.childCount == 0) 0 else (SECTION_GAP_ABOVE_DP * density).toInt()
+        column.addView(
+            TextView(this).apply {
+                text = title
+                setTypeface(typeface, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, SECTION_TEXT_SP)
+                setPadding(0, above, 0, (SECTION_GAP_BELOW_DP * density).toInt())
+                isAccessibilityHeading = true
+            },
+        )
     }
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
@@ -252,8 +335,40 @@ class SettingsActivity : Activity() {
         setOnCheckedChangeListener { _, checked -> onChange(checked) }
     }
 
+    /**
+     * 設定画面で登録するキーの役目。[fixedKeyCode] は、登録に関わらず、いつもその役目になるキー。
+     * [initial] は初めの設定で、null なら登録なし。
+     */
+    private enum class Shortcut(
+        val title: String,
+        val prompt: String,
+        val resetLabel: String,
+        val fixedKeyCode: Int,
+        val initial: KeyChord?,
+    ) {
+        TOGGLE(
+            "日本語／英数を切り替えるキー",
+            "切り替えに使うキーを押してください",
+            "日本語／英数を切り替えるキーを初めの設定（Ctrl+Space）に戻す",
+            KeyEvent.KEYCODE_ZENKAKU_HANKAKU,
+            KeyChord.DEFAULT_TOGGLE,
+        ),
+        EMOJI(
+            "絵文字の一覧を出すキー",
+            "キーボードの絵文字キーを押してください",
+            "絵文字の一覧を出すキーの登録を消す",
+            KeyEvent.KEYCODE_EMOJI_PICKER,
+            null,
+        ),
+    }
+
     private companion object {
         const val SLIDER_STEP_MS = 50
+
+        /** 種別の見出しの上下の空き。上を広く取って、見出しを下の項目に寄せる。 */
+        const val SECTION_GAP_ABOVE_DP = 24
+        const val SECTION_GAP_BELOW_DP = 6
+        const val SECTION_TEXT_SP = 18f
 
         /** 設定画面に出す、修飾キーの名前。 */
         val MODIFIER_NAMES = listOf(

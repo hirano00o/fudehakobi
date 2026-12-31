@@ -29,7 +29,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 | キー | 動作 |
 | --- | --- |
-| Ctrl+Space | 日本語／英数の切り替え |
+| Ctrl+Space | 日本語／英数の切り替え（設定画面で、ほかのキーに登録し直せる） |
 | Enter | 表示どおりに確定（変換を待たずに押した場合も変換して確定） |
 | Space | AI 補正の表示中は Mozc の結果に戻す。それ以外は次の候補 |
 | Esc | かなに戻す。もう一度押すと取り消す |

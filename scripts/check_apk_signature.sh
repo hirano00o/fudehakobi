@@ -6,7 +6,7 @@ set -euo pipefail
 
 # 鍵を作り直してシークレットを入れ替えたら、ここも変える。
 # 変えると、前の鍵の APK の上には入れられなくなる。
-expected=FINGERPRINT_NOT_SET_YET
+expected=b5f2ff76e10e2237e6f3a0a05a506269943d2cd82f76befa2eaff783701fa38b
 
 apk=$1
 : "${ANDROID_HOME:?ANDROID_HOME を設定する}"
