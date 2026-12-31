@@ -104,6 +104,8 @@ class LiveConversionController(
         if (key.char == null || phase != Phase.COMPOSING || !commitsAt(output.reading.singleOrNull())) return result
         // 句読点だけの入力は、変換を待たずに確定する。
         timer.cancel()
+        // 直後の Backspace が消すのは句読点なので、その前の補正の採用は取り消さない。
+        lastAccepted = null
         return result.then(forward(ImeKey.of(SpecialKey.ENTER)))
     }
 
@@ -189,7 +191,8 @@ class LiveConversionController(
 
     /** 句読点を打った。数字の直後の「.」「,」は、Mozc が小数点や桁区切りとして扱うので、句読点にしない。 */
     private fun typesMark(key: ImeKey): Boolean =
-        key.isText && commitsAt(MARK_OF_KEY[key.char]) && output.reading.lastOrNull()?.isDigit() != true
+        key.isText && commitsAt(MARK_OF_KEY[key.char]) &&
+            !(key.char in NUMBER_SEPARATORS && output.reading.lastOrNull()?.isDigit() == true)
 
     /** [mark] を打ったら確定する設定か。 */
     private fun commitsAt(mark: Char?): Boolean = when (mark) {
@@ -311,5 +314,6 @@ class LiveConversionController(
 
         /** ローマ字入力で句読点になるキー。 */
         val MARK_OF_KEY = mapOf(',' to '、', '.' to '。', '!' to '！', '?' to '？')
+        val NUMBER_SEPARATORS = setOf(',', '.')
     }
 }

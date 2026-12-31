@@ -237,6 +237,37 @@ class LiveConversionControllerTest {
         assertEquals(listOf("。"), engine.commits)
     }
 
+    @Test fun 補正と句読点を確定した直後のBackspaceは採用を取り消さない() {
+        type("にのります"); timer.fire(); answer("に載ります"); type(".")
+        // この Backspace が消すのは句点。未入力なので、アプリへ渡す。
+        assertFalse(press(SpecialKey.BACKSPACE).consumed)
+        assertEquals(1, feedback.counts(key).accepted)
+    }
+
+    @Test fun 句読点で終わる読みの補正の表示中に続きを打つと補正を採用して確定する() {
+        type("にのります."); timer.fire(); answer("に載ります。")
+        assertTrue(c.view.corrected)
+        val r = type("ね")
+        assertEquals("に載ります。", r.commit)
+        assertEquals("ね", r.view.text)
+        assertEquals(listOf("にのります。" to "に載ります。"), engine.learned)
+        assertEquals(1, feedback.counts(FeedbackStore.Key("にのります。", "に乗ります。", "に載ります。")).accepted)
+    }
+
+    @Test fun ESCでかなに戻した後は句読点の続きを打っても確定しない() {
+        type("にのります."); timer.fire(); press(SpecialKey.ESCAPE)
+        val r = type("ね")
+        assertEquals("", r.commit)
+        assertEquals("にのります。ね", r.view.text)
+    }
+
+    @Test fun 英数の入力の間は句読点の続きを打っても確定しない() {
+        engine.alphanumeric = true
+        val r = type("にのります.ね")
+        assertEquals("", r.commit)
+        assertEquals("にのります。ね", r.view.text)
+    }
+
     @Test fun 変換の前に打った句読点は読みに入り次の文字で確定する() {
         val typed = type("にのります.")
         assertEquals("", typed.commit)
@@ -292,6 +323,11 @@ class LiveConversionControllerTest {
         assertEquals("", next.commit)
         assertEquals("12．5", next.view.text)
         assertTrue(engine.commits.isEmpty())
+    }
+
+    @Test fun 数字の後の感嘆符では確定する() {
+        type("12"); timer.fire()
+        assertEquals("12！", type("!").commit)
     }
 
     @Test fun 句読点で確定しない設定では読みに入れて続ける() {
