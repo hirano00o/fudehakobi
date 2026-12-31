@@ -2,9 +2,6 @@ package dev.hirano00o.hitoiki.settings
 
 import android.content.Context
 import android.content.SharedPreferences
-import dev.hirano00o.hitoiki.core.FeedbackStore
-import dev.hirano00o.hitoiki.ime.EmojiPanel
-import java.io.File
 
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -50,7 +47,6 @@ class Settings(context: Context) {
     }
 
     companion object {
-        const val FEEDBACK_FILE = "feedback.tsv"
 
         /**
          * 設定画面が、絵文字の一覧を出すキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。
@@ -65,11 +61,5 @@ class Settings(context: Context) {
          */
         @Volatile
         var clearLearningNow: (() -> Unit)? = null
-
-        /** ファイルに保存した学習内容（AI 補正の採否、最近使った絵文字）を消す。Mozc の分は、IME でしか消せない。 */
-        fun clearStoredLearning(context: Context) {
-            FeedbackStore(File(context.noBackupFilesDir, FEEDBACK_FILE)).clear()
-            EmojiPanel.clearRecent(context)
-        }
     }
 }

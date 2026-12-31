@@ -20,6 +20,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.hirano00o.hitoiki.LearningData
 import dev.hirano00o.hitoiki.ai.LocalCorrector
 import dev.hirano00o.hitoiki.core.FeedbackStore
 import dev.hirano00o.hitoiki.core.KeyResult
@@ -94,7 +95,7 @@ class HitoikiImeService : InputMethodService() {
             return
         }
         engine = mozc
-        val store = FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE)).also { feedback = it }
+        val store = LearningData.feedback(this).also { feedback = it }
         val ai = LocalCorrector(this, handler) { id, text -> controller?.onCorrection(id, text) }.also { corrector = it }
         controller = LiveConversionController(
             engine = mozc,
@@ -113,12 +114,13 @@ class HitoikiImeService : InputMethodService() {
      */
     private fun clearLearningIfPending() {
         if (!settings.clearLearningPending) return
-        controller?.let(::dropComposition)
+        // 起動の途中（変換が始まっていない）では、画面を触らない。
+        controller?.takeIf { !it.isIdle }?.let(::dropComposition)
         // 変換履歴と、予測の学習。Mozc の側で、書き換えの学習（Rewriter）と予測の履歴（Predictor）を消す。
         engine?.clearHistory()
         // 読み込んである採否を消す。ファイルと最近使った絵文字は、IME が動いていなくても消せるので、設定の側で消す。
         feedback?.clear()
-        Settings.clearStoredLearning(this)
+        LearningData.clear(this)
         if (emojiPanelLazy.isInitialized()) emojiPanel.reset()
         settings.clearLearningPending = false
     }
