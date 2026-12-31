@@ -34,6 +34,12 @@ class Settings(context: Context) {
         get() = prefs.getInt("live_delay_ms", 200)
         set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()
 
+    /**
+     * 学習内容を消すよう頼まれたが、まだ消していない。IME が動いていないときに頼まれても、
+     * 次に動いたときに消せるように、保存しておく。
+     */
+    var clearLearningPending: Boolean by bool("clear_learning_pending", false)
+
     private fun bool(key: String, default: Boolean) = object : kotlin.properties.ReadWriteProperty<Settings, Boolean> {
         override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getBoolean(key, default)
         override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) =
@@ -49,5 +55,12 @@ class Settings(context: Context) {
          */
         @Volatile
         var capturingEmojiKey = false
+
+        /**
+         * IME が動いている間だけ入る。[clearLearningPending] を見て、学習内容をその場で消す。
+         * 設定画面から、メインスレッドで呼ぶ。
+         */
+        @Volatile
+        var clearLearningNow: (() -> Unit)? = null
     }
 }

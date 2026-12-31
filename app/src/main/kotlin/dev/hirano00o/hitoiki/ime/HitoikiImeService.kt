@@ -87,7 +87,12 @@ class HitoikiImeService : InputMethodService() {
         super.onCreate()
         settings = Settings(this)
         floating = FloatingCandidates(this, ::select)
-        val mozc = MozcEngine.create(this) ?: return
+        Settings.clearLearningNow = ::clearLearningIfPending
+        val mozc = MozcEngine.create(this)
+        if (mozc == null) {
+            clearLearningIfPending()
+            return
+        }
         engine = mozc
         val store = FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE)).also { feedback = it }
         val ai = LocalCorrector(this, handler) { id, text -> controller?.onCorrection(id, text) }.also { corrector = it }
@@ -99,9 +104,25 @@ class HitoikiImeService : InputMethodService() {
             leftContext = { leftContext },
             onAsyncUpdate = { render("", it) },
         )
+        clearLearningIfPending()
+    }
+
+    /**
+     * 設定画面で頼まれていたら、学習内容（Mozc の変換履歴、AI 補正の採否、最近使った絵文字）を消す。
+     * 変換の途中なら、取り消してから消す。
+     */
+    private fun clearLearningIfPending() {
+        if (!settings.clearLearningPending) return
+        controller?.reset()
+        engine?.clearHistory()
+        (feedback ?: FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE))).clear()
+        EmojiPanel.clearRecent(this)
+        if (emojiPanelLazy.isInitialized()) emojiPanel.reset()
+        settings.clearLearningPending = false
     }
 
     override fun onDestroy() {
+        Settings.clearLearningNow = null
         handler.removeCallbacksAndMessages(null)
         floating?.dismiss()
         if (emojiPanelLazy.isInitialized()) emojiPanel.hide()
