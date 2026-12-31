@@ -8,8 +8,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -105,6 +103,7 @@ class SettingsActivity : Activity() {
                 showEmojiKey()
             },
         )
+        column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
@@ -117,16 +116,7 @@ class SettingsActivity : Activity() {
         benchmarkResult = TextView(this).apply { setTextIsSelectable(true) }
         column.addView(benchmarkResult)
 
-        setContentView(
-            ScrollView(this).apply {
-                addView(column)
-                setOnApplyWindowInsetsListener { v: View, insets: WindowInsets ->
-                    val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                    v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-                    insets
-                }
-            },
-        )
+        setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
 
     override fun onPause() {

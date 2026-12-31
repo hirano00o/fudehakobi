@@ -88,6 +88,12 @@ data class UserWord private constructor(
             return UserWord(normalized, word, pos, comment)
         }
 
+        /** [added] のうち、読み、単語、品詞が同じ語がまだないものだけを、[existing] の後ろに足す。 */
+        fun merge(existing: List<UserWord>, added: List<UserWord>): List<UserWord> {
+            val seen = existing.mapTo(HashSet()) { Triple(it.reading, it.word, it.pos) }
+            return existing + added.filter { seen.add(Triple(it.reading, it.word, it.pos)) }
+        }
+
         private fun fits(s: String) = s.toByteArray(Charsets.UTF_8).size <= MAX_BYTES && !LINE_BREAK_OR_TAB.containsMatchIn(s)
 
         /** 全角の英数記号を半角に、半角カタカナを全角に、カタカナをひらがなにする。 */

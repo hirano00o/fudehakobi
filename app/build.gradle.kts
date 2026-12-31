@@ -73,4 +73,5 @@ dependencies {
     implementation(project(":core"))
     implementation(libs.protobuf.javalite)
     implementation(libs.androidx.emojipicker)
+    testImplementation(libs.junit)
 }
