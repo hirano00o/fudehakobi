@@ -18,6 +18,8 @@ esac
 
 # Mozc が指定する版の Android NDK（約 1 GB）もここで取得される。
 python3 build_tools/update_deps.py --noqt
+# 自作の顔文字の一覧を、作る前に Mozc の顔文字データへ足す。Mozc のコードは変えない。
+python3 "$ROOT/scripts/add_emoticons.py"
 
 # アプリは arm64-v8a だけを対象にするので、ほかの ABI（package に含まれる）は作らない。
 common=(--config release_build)
