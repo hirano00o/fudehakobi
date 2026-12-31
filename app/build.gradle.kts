@@ -32,15 +32,27 @@ android {
         cmake { path = file("../native/ai/CMakeLists.txt") }
     }
 
-    // FUDEHAKOBI_DEBUG_KEYSTORE があれば、debug の APK をその鍵で署名する（.github/workflows/apk.yml）。
-    // 鍵が毎回同じなら、前の APK の上に入れられる。なければ、その環境の debug の鍵を使う。
-    System.getenv("FUDEHAKOBI_DEBUG_KEYSTORE")?.let { keystore ->
-        signingConfigs.getByName("debug") {
+    // FUDEHAKOBI_RELEASE_KEYSTORE があれば、release の APK をその鍵で署名する（.github/workflows/apk.yml）。
+    // 鍵が毎回同じなら、前の APK の上に入れられる。なければ、release の APK は署名なしでできる
+    // （端末には入れられない。ビルドが通ることを確かめるためのもの）。
+    System.getenv("FUDEHAKOBI_RELEASE_KEYSTORE")?.let { keystore ->
+        signingConfigs.create("release") {
             storeFile = file(keystore)
             storeType = "pkcs12"
-            storePassword = System.getenv("FUDEHAKOBI_DEBUG_KEYSTORE_PASSWORD")
-            keyAlias = "hitoiki-debug"
+            storePassword = System.getenv("FUDEHAKOBI_RELEASE_KEYSTORE_PASSWORD")
+            keyAlias = "fudehakobi"
             keyPassword = storePassword
+        }
+    }
+
+    buildTypes {
+        // 配るのは release。debug はデバッグ可能の印が付き、PC につなぐとアプリの領域
+        // （学習内容、登録した語）を読み出せるので、配らない。
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

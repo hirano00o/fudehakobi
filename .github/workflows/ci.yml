@@ -186,6 +186,8 @@ jobs:
   app:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      RELEASE_APK: app/build/outputs/apk/release/app-release-unsigned.apk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -198,7 +200,12 @@ jobs:
       - name: 依存物の取得（モデルと Mozc の成果物は除く）
         run: SKIP_MODEL=1 SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       # libmozc.so とモデルは入らない。Kotlin と JNI がビルドできることだけを確かめる。
+      # release は、コードの縮小（R8）が通ることを見る。鍵がないので、署名なしでできる。
       - name: ビルド、テスト、Android lint
-        run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest :app:lintDebug
       - name: APK が権限を要求しないこと
-        run: scripts/check_no_permissions.sh app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          scripts/check_no_permissions.sh app/build/outputs/apk/debug/app-debug.apk
+          scripts/check_no_permissions.sh "$RELEASE_APK"
+      - name: release の APK が配れる形であること（デバッグ不可、縮小で必要なものが残る）
+        run: scripts/check_release_apk.sh "$RELEASE_APK"
