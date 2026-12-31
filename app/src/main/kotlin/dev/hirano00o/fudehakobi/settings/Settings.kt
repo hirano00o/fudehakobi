@@ -2,6 +2,7 @@ package dev.hirano00o.fudehakobi.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.hirano00o.fudehakobi.ime.KeyChord
 
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -24,17 +25,19 @@ class Settings(context: Context) {
     var verticalCandidates: Boolean by bool("vertical_candidates", false)
 
     /**
-     * 絵文字の一覧を出すキー（[android.view.KeyEvent] のキーの番号）。0 なら登録なし。
+     * 絵文字の一覧を出すキー。null なら登録なし。
      * キーボードによって絵文字キーが送るものが違うので、設定画面で押して登録する。
      */
-    var emojiKeyCode: Int
-        get() = prefs.getInt("emoji_key_code", 0)
-        set(v) = prefs.edit().putInt("emoji_key_code", v).apply()
+    internal var emojiKey: KeyChord? by chord("emoji_key")
 
-    /** [emojiKeyCode] と一緒に押す修飾キー（[dev.hirano00o.fudehakobi.ime.KeyMapper.chordModifiers] の値）。 */
-    var emojiKeyModifiers: Int
-        get() = prefs.getInt("emoji_key_modifiers", 0)
-        set(v) = prefs.edit().putInt("emoji_key_modifiers", v).apply()
+    /** 日本語入力と英数入力を切り替えるキー。登録がなければ、初めの設定（Ctrl+Space）。 */
+    internal var toggleKey: KeyChord
+        get() = registeredToggleKey ?: KeyChord.DEFAULT_TOGGLE
+        set(v) {
+            registeredToggleKey = v.takeIf { it != KeyChord.DEFAULT_TOGGLE }
+        }
+
+    private var registeredToggleKey: KeyChord? by chord("toggle_key")
 
     var liveDelayMs: Int
         get() = prefs.getInt("live_delay_ms", 200)
@@ -52,6 +55,17 @@ class Settings(context: Context) {
         set(v) = prefs.edit()
             .putInt("correction_timeout_ms", v.coerceIn(CORRECTION_TIMEOUT_MIN_MS, CORRECTION_TIMEOUT_MAX_MS)).apply()
 
+    /** キーの組み合わせを、`<name>_code` と `<name>_modifiers` に保存する。番号が 0 なら登録なし。 */
+    private fun chord(name: String) = object : kotlin.properties.ReadWriteProperty<Settings, KeyChord?> {
+        override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>): KeyChord? {
+            val code = prefs.getInt("${name}_code", 0)
+            return if (code == 0) null else KeyChord(code, prefs.getInt("${name}_modifiers", 0))
+        }
+
+        override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: KeyChord?) =
+            prefs.edit().putInt("${name}_code", value?.code ?: 0).putInt("${name}_modifiers", value?.modifiers ?: 0).apply()
+    }
+
     private fun bool(key: String, default: Boolean) = object : kotlin.properties.ReadWriteProperty<Settings, Boolean> {
         override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getBoolean(key, default)
         override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) =
@@ -63,11 +77,11 @@ class Settings(context: Context) {
         const val CORRECTION_TIMEOUT_MAX_MS = 1000
 
         /**
-         * 設定画面が、絵文字の一覧を出すキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。
+         * 設定画面が、登録するキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。
          * IME と設定画面は同じプロセスなので、変数で持つ。保存すると、途中でプロセスが落ちたときに残ってしまう。
          */
         @Volatile
-        var capturingEmojiKey = false
+        var capturingKey = false
 
         /**
          * IME が動いている間だけ入る。[clearLearningPending] を見て、学習内容をその場で消す。
