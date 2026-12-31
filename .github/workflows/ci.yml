@@ -96,12 +96,14 @@ jobs:
           cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
           cmake --build build/ai
       # 2 CPU のランナーで、スレッド数を 3 以上にすると変換が時間切れになった（docs/status.md）。
-      # アプリの値（LocalCorrector.THREADS = 4）では、このランナーでは確かめられない。
-      - name: 推論のテストと変換例（スレッド数は CPU 数）
+      # アプリの値（LocalCorrector.THREADS = 1）と、CPU 数の両方で確かめる。
+      - name: 推論のテストと変換例（スレッド数は 1 と CPU 数）
         run: |
-          threads=$(nproc)
-          ./build/ai/corrector_test "$MODEL" "$threads"
-          ./build/ai/ai_bench "$MODEL" "$threads" 3 </dev/null 2>/dev/null
+          for threads in 1 "$(nproc)"; do
+            echo "== threads=$threads"
+            ./build/ai/corrector_test "$MODEL" "$threads"
+            ./build/ai/ai_bench "$MODEL" "$threads" 3 </dev/null 2>/dev/null
+          done
       - name: 変換制御・Mozc・モデルをつないだテスト
         env:
           HITOIKI_REQUIRE_MOZC: 1

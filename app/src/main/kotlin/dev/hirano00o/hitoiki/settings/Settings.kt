@@ -40,6 +40,12 @@ class Settings(context: Context) {
      */
     var clearLearningPending: Boolean by bool("clear_learning_pending", false)
 
+    /** AI 補正の 1 回の変換にかけてよい時間。超えたら補正を出さない。 */
+    var correctionTimeoutMs: Int
+        get() = prefs.getInt("correction_timeout_ms", 400).coerceIn(CORRECTION_TIMEOUT_MIN_MS, CORRECTION_TIMEOUT_MAX_MS)
+        set(v) = prefs.edit()
+            .putInt("correction_timeout_ms", v.coerceIn(CORRECTION_TIMEOUT_MIN_MS, CORRECTION_TIMEOUT_MAX_MS)).apply()
+
     private fun bool(key: String, default: Boolean) = object : kotlin.properties.ReadWriteProperty<Settings, Boolean> {
         override fun getValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>) = prefs.getBoolean(key, default)
         override fun setValue(thisRef: Settings, property: kotlin.reflect.KProperty<*>, value: Boolean) =
@@ -47,6 +53,8 @@ class Settings(context: Context) {
     }
 
     companion object {
+        const val CORRECTION_TIMEOUT_MIN_MS = 100
+        const val CORRECTION_TIMEOUT_MAX_MS = 1000
 
         /**
          * 設定画面が、絵文字の一覧を出すキーを受け取っている最中。この間、IME はキーを使わずにアプリへ渡す。
