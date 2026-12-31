@@ -72,7 +72,7 @@ jobs:
   # core ジョブは Ubuntu が配る版（2.28）を使うので、版の差で壊れても気づけない。
   mozc:
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +120,15 @@ jobs:
           fi
           sudo install -D -m 755 build/mozc-host/mozc_server /usr/lib/mozc/mozc_server
           echo "$PWD/build/mozc-host" >> "$GITHUB_PATH"
+      # 起動のときの 1 行に版が出る。Ubuntu が配る版（2.28）で動いていないことを確かめる。
+      - name: Mozc の版
+        run: |
+          started=$(mozc_emacs_helper </dev/null | head -n 1)
+          echo "$started"
+          if ! grep -q 'version' <<<"$started" || grep -q '"2\.28\.' <<<"$started"; then
+            echo "固定した版の Mozc で動いていない" >&2
+            exit 1
+          fi
       - name: 変換制御のテスト（固定した版の Mozc）
         env:
           HITOIKI_REQUIRE_MOZC: 1
