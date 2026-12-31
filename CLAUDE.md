@@ -25,7 +25,7 @@ ANDROID_NDK_HOME=... scripts/bench_on_device.sh   # 端末での推論速度（P
 # 推論部分のテスト（ホスト上）
 cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 ./build/ai/corrector_test app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf
-./build/ai/ai_bench app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf 4 10 </dev/null
+./build/ai/ai_bench app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf 1 10 </dev/null
 ```
 
 `MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。Mozc は root では動かないので、一般ユーザーで実行する。CI では `HITOIKI_REQUIRE_MOZC=1` を付け、飛ばされたら失敗にしている。
