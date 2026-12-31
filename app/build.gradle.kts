@@ -75,3 +75,10 @@ dependencies {
     implementation(libs.androidx.emojipicker)
     testImplementation(libs.junit)
 }
+
+tasks.withType<Test>().configureEach {
+    testLogging {
+        // 通った件数を CI の記録で確かめられるように、成功も出す（core と同じ）。
+        events("passed", "failed", "skipped")
+    }
+}
