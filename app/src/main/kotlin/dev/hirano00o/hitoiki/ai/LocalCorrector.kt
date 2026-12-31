@@ -15,10 +15,13 @@ internal const val MODEL_ASSET = "nagamochi-v1-stage2-Q5_K_M.gguf"
 /**
  * 推論を専用スレッドで行い、結果を [handler] のスレッドへ返す。
  * モデルがなければ何も返さず、Mozc の結果がそのまま使われる。
+ *
+ * @param timeoutMs 1 回の変換にかけてよい時間。超えたら結果を捨てる。
  */
 class LocalCorrector(
     context: Context,
     private val handler: Handler,
+    timeoutMs: Int,
     private val onResult: (id: Long, text: String?) -> Unit,
 ) : Corrector {
     private val appContext = context.applicationContext
@@ -27,17 +30,42 @@ class LocalCorrector(
     /** 最後に頼まれた要求。古い要求は、順番が来ても実行しない。 */
     @Volatile private var latest = NONE
 
+    /** 差し替えと取り消しは [lock] を持って行う。取り消しの最中に解放しないため。 */
     @Volatile private var native: NativeCorrector? = null
+    private val lock = Any()
+
+    @Volatile private var timeoutMs = timeoutMs
 
     init {
+        executor.execute(::load)
+    }
+
+    /** 時間切れは読み込むときに決まるので、変わったら読み込み直す。 */
+    fun updateTimeout(timeoutMs: Int) {
+        if (timeoutMs == this.timeoutMs || executor.isShutdown) return
+        this.timeoutMs = timeoutMs
+        cancel()
         executor.execute {
-            val model = Assets.extract(appContext, MODEL_ASSET)
-            native = model?.let { NativeCorrector.load(it.path, THREADS, TIMEOUT_MS) }
-            if (native == null) Log.w(TAG, "AI 補正は使えない（モデル: ${model?.path ?: "同梱なし"}）")
+            unload()
+            load()
         }
     }
 
+    private fun load() {
+        val model = Assets.extract(appContext, MODEL_ASSET)
+        val loaded = model?.let { NativeCorrector.load(it.path, THREADS, timeoutMs) }
+        synchronized(lock) { native = loaded }
+        if (loaded == null) Log.w(TAG, "AI 補正は使えない（モデル: ${model?.path ?: "同梱なし"}）")
+    }
+
+    private fun unload() {
+        val old = synchronized(lock) { native.also { native = null } }
+        old?.close()
+    }
+
     override fun request(request: CorrectionRequest) {
+        // close の後は、何もしない。
+        if (executor.isShutdown) return
         latest = request.id
         executor.execute {
             val engine = native
@@ -54,15 +82,12 @@ class LocalCorrector(
 
     override fun cancel() {
         latest = NONE
-        native?.cancel()
+        synchronized(lock) { native?.cancel() }
     }
 
     fun close() {
         cancel()
-        executor.execute {
-            native?.close()
-            native = null
-        }
+        executor.execute(::unload)
         executor.shutdown()
     }
 
@@ -70,8 +95,7 @@ class LocalCorrector(
         const val TAG = "LocalCorrector"
         const val NONE = -1L
 
-        /** Pixel 9 での計測前の仮の値。設定画面の「AI 補正の速度を測る」の結果で決める。 */
-        const val THREADS = 4
-        const val TIMEOUT_MS = 250
+        /** Pixel 9 Pro で測ると、増やすほど遅かった（docs/status.md の「AI 補正の速度」）。 */
+        const val THREADS = 1
     }
 }
