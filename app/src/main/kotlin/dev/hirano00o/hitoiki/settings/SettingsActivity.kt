@@ -53,27 +53,15 @@ class SettingsActivity : Activity() {
         column.addView(EditText(this).apply { hint = "ここで試し打ち（Ctrl+Space で日本語／英数）" })
 
         column.addView(toggle("ライブ変換", settings.liveConversion) { settings.liveConversion = it })
-        val delay = TextView(this)
-        fun showDelay() {
-            delay.text = "変換までの待ち時間: ${settings.liveDelayMs} ms"
-        }
-        showDelay()
-        column.addView(delay)
-        column.addView(
-            SeekBar(this).apply {
-                max = 20
-                progress = settings.liveDelayMs / 50
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                        settings.liveDelayMs = value * 50
-                        showDelay()
-                    }
-                    override fun onStartTrackingTouch(bar: SeekBar) = Unit
-                    override fun onStopTrackingTouch(bar: SeekBar) = Unit
-                })
-            },
-        )
+        slider(column, "変換までの待ち時間", 0, 1000, settings.liveDelayMs) { settings.liveDelayMs = it }
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
+        slider(
+            column,
+            "AI 補正を待つ時間（長い文ほど時間がかかる。超えたら補正を出さない。短くしすぎると、短い文でも出なくなる）",
+            Settings.CORRECTION_TIMEOUT_MIN_MS,
+            Settings.CORRECTION_TIMEOUT_MAX_MS,
+            settings.correctionTimeoutMs,
+        ) { settings.correctionTimeoutMs = it }
         column.addView(toggle("学習（変換履歴と AI 補正の採否）", settings.learning) { settings.learning = it })
         column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
         column.addView(
@@ -203,6 +191,31 @@ class SettingsActivity : Activity() {
         setOnClickListener { onClick() }
     }
 
+    /** [minMs] から [maxMs] までを [SLIDER_STEP_MS] 刻みで選ぶつまみと、いまの値の表示を [column] に足す。 */
+    private fun slider(column: LinearLayout, label: String, minMs: Int, maxMs: Int, value: Int, onChange: (Int) -> Unit) {
+        val text = TextView(this)
+        fun show(ms: Int) {
+            text.text = "$label: $ms ms"
+        }
+        show(value)
+        column.addView(text)
+        column.addView(
+            SeekBar(this).apply {
+                max = (maxMs - minMs) / SLIDER_STEP_MS
+                progress = (value - minMs) / SLIDER_STEP_MS
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(bar: SeekBar, step: Int, fromUser: Boolean) {
+                        val ms = minMs + step * SLIDER_STEP_MS
+                        onChange(ms)
+                        show(ms)
+                    }
+                    override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                    override fun onStopTrackingTouch(bar: SeekBar) = Unit
+                })
+            },
+        )
+    }
+
     private fun toggle(label: String, value: Boolean, onChange: (Boolean) -> Unit) = Switch(this).apply {
         text = label
         isChecked = value
@@ -210,6 +223,8 @@ class SettingsActivity : Activity() {
     }
 
     private companion object {
+        const val SLIDER_STEP_MS = 50
+
         /** 設定画面に出す、修飾キーの名前。 */
         val MODIFIER_NAMES = listOf(
             KeyEvent.META_CTRL_ON to "Ctrl",

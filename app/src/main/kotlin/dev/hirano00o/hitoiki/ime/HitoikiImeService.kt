@@ -90,7 +90,8 @@ class HitoikiImeService : InputMethodService() {
         val mozc = MozcEngine.create(this) ?: return
         engine = mozc
         val store = FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE)).also { feedback = it }
-        val ai = LocalCorrector(this, handler) { id, text -> controller?.onCorrection(id, text) }.also { corrector = it }
+        val ai = LocalCorrector(this, handler, settings.correctionTimeoutMs) { id, text -> controller?.onCorrection(id, text) }
+        corrector = ai
         controller = LiveConversionController(
             engine = mozc,
             corrector = ai,
@@ -254,6 +255,7 @@ class HitoikiImeService : InputMethodService() {
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
         engine?.reloadUserDictionaryIfChanged()
+        corrector?.updateTimeout(settings.correctionTimeoutMs)
         controller?.let {
             it.config = it.config.copy(
                 liveConversion = settings.liveConversion,
