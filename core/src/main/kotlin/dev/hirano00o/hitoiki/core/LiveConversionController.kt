@@ -104,8 +104,6 @@ class LiveConversionController(
         if (key.char == null || phase != Phase.COMPOSING || !commitsAt(output.reading.singleOrNull())) return result
         // 句読点だけの入力は、変換を待たずに確定する。
         timer.cancel()
-        // 直後の Backspace が消すのは句読点なので、その前の補正の採用は取り消さない。
-        lastAccepted = null
         return result.then(forward(ImeKey.of(SpecialKey.ENTER)))
     }
 
@@ -153,7 +151,7 @@ class LiveConversionController(
         val shown = correction
         val plain = !key.ctrl && !key.shift && !key.alt
         return when {
-            shown != null && plain && key.special == SpecialKey.ENTER -> commitCorrection(shown)
+            shown != null && plain && key.special == SpecialKey.ENTER -> commitCorrection(shown, config.learning)
 
             shown != null && plain && (key.special == SpecialKey.SPACE || key.special == SpecialKey.ESCAPE) -> {
                 if (config.learning) feedback.reject(feedbackKey(shown))
@@ -162,8 +160,12 @@ class LiveConversionController(
                 KeyResult(true, "", view)
             }
 
-            continuesAfterMark(key) || typesMark(key) ->
-                onLiveKey(ImeKey.of(SpecialKey.ENTER)).then(forward(key))
+            // 句読点は文を続けるために打つ。補正を見て選んだとは限らないので、採否は記録しない。
+            continuesAfterMark(key) || typesMark(key) -> {
+                val committed =
+                    if (shown != null) commitCorrection(shown, learn = false) else forward(ImeKey.of(SpecialKey.ENTER))
+                committed.then(forward(key))
+            }
 
             // 文字の追加・削除と ESC は、かなの状態に戻してから処理する。
             (key.char != null && !key.ctrl && !key.alt) || key.special in EDITING_KEYS -> {
@@ -277,13 +279,13 @@ class LiveConversionController(
         return true
     }
 
-    private fun commitCorrection(text: String): KeyResult {
+    private fun commitCorrection(text: String, learn: Boolean): KeyResult {
         val key = feedbackKey(text)
         // Mozc には AI の結果を確定する手段がないので、入力を取り消してから自分で確定する。
         engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
         engine.sendKey(ImeKey.of(SpecialKey.ESCAPE))
         clearState()
-        if (config.learning) {
+        if (learn) {
             feedback.accept(key)
             lastAccepted = key
             engine.learn(key.reading, text)

@@ -226,32 +226,32 @@ class LiveConversionControllerTest {
         assertEquals("に乗ります、", type(",").commit)
     }
 
-    @Test fun 補正の表示中に句読点を打つと補正を採用して確定する() {
+    @Test fun 補正の表示中に句読点を打つと補正を確定するが採否は記録しない() {
         type("にのります"); timer.fire(); answer("に載ります")
         val r = type(".")
         assertEquals("に載ります。", r.commit)
         assertEquals(Phase.IDLE, r.view.phase)
-        assertEquals(listOf("にのります" to "に載ります"), engine.learned)
-        assertEquals(1, feedback.counts(key).accepted)
         // 補正は自分で確定し、句点だけを Mozc に確定させる。
         assertEquals(listOf("。"), engine.commits)
-    }
-
-    @Test fun 補正と句読点を確定した直後のBackspaceは採用を取り消さない() {
-        type("にのります"); timer.fire(); answer("に載ります"); type(".")
-        // この Backspace が消すのは句点。未入力なので、アプリへ渡す。
+        // 句読点は文を続けるために打つ。補正を見て選んだとは限らないので、採用とも却下とも数えず、履歴にも加えない。
+        assertEquals(FeedbackStore.Counts(), feedback.counts(key))
+        assertTrue(engine.learned.isEmpty())
+        // 直後の Backspace（句点を消す）でも、記録は変わらない。
         assertFalse(press(SpecialKey.BACKSPACE).consumed)
-        assertEquals(1, feedback.counts(key).accepted)
+        assertEquals(FeedbackStore.Counts(), feedback.counts(key))
     }
 
-    @Test fun 句読点で終わる読みの補正の表示中に続きを打つと補正を採用して確定する() {
+    @Test fun 句読点で終わる読みの補正の表示中に続きを打つと補正を確定するが採否は記録しない() {
         type("にのります."); timer.fire(); answer("に載ります。")
         assertTrue(c.view.corrected)
         val r = type("ね")
         assertEquals("に載ります。", r.commit)
         assertEquals("ね", r.view.text)
-        assertEquals(listOf("にのります。" to "に載ります。"), engine.learned)
-        assertEquals(1, feedback.counts(FeedbackStore.Key("にのります。", "に乗ります。", "に載ります。")).accepted)
+        assertTrue(engine.learned.isEmpty())
+        assertEquals(
+            FeedbackStore.Counts(),
+            feedback.counts(FeedbackStore.Key("にのります。", "に乗ります。", "に載ります。")),
+        )
     }
 
     @Test fun ESCでかなに戻した後は句読点の続きを打っても確定しない() {
