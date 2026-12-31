@@ -20,7 +20,7 @@ scripts/build_mozc.sh                      # libmozc.so と mozc.data（辞書�
 ./gradlew :core:test                       # 状態機械のテスト
 ./gradlew :app:assembleDebug
 scripts/lint.sh                            # ktlint、shellcheck、actionlint、権限なしの確認（CI と同じ）
-ANDROID_NDK_HOME=... scripts/bench_on_device.sh   # 端末での推論速度（PC につないで測る。設定画面の「AI 補正の速度を測る」でも測れる）
+ANDROID_NDK_HOME=... scripts/bench_on_device.sh   # 端末での推論速度（PC につないで測る。debug の版の設定画面の「AI 補正の速度を測る」でも測れる）
 
 # 推論部分のテスト（ホスト上）
 cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
