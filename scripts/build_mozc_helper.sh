@@ -15,6 +15,8 @@ cd third_party/mozc/src
 python3 build_tools/update_deps.py --noqt
 # アプリの辞書と同じ語で確かめられるように、追加の語を辞書データへ足す（mozc_server は辞書を内蔵する）。
 python3 "$ROOT/scripts/add_dictionary_words.py"
+# アプリの辞書と同じ顔文字で確かめられるように、自作の顔文字を足す（mozc_server は辞書を内蔵する）。
+python3 "$ROOT/scripts/add_emoticons.py"
 
 targets=(//unix/emacs:mozc_emacs_helper //server:mozc_server)
 flags=(--config oss_linux --config release_build)
