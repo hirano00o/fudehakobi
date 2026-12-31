@@ -29,7 +29,7 @@ class UserDictionaryActivity : Activity() {
     private lateinit var message: TextView
     private var words: List<UserWord> = emptyList()
 
-    /** ファイルの読み書きは、画面を止めないように別のスレッドで行う。 */
+    /** 選んだファイルの読み書きは、画面を止めないように別のスレッドで行う。辞書の保存は、小さいので画面のスレッドで行う。 */
     private val io = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -117,7 +117,7 @@ class UserDictionaryActivity : Activity() {
             message.text = "すでに登録されています。"
             return false
         }
-        if (merged.size > UserDictionaryFile.MAX_WORDS) {
+        if (merged.size > UserDictionaryText.MAX_WORDS) {
             message.text = TOO_MANY
             return false
         }
@@ -171,7 +171,7 @@ class UserDictionaryActivity : Activity() {
                 "品詞が分からない ${imported.posReplaced} 個は名詞にしました".takeIf { imported.posReplaced > 0 },
             ).joinToString("") { "$it。" }
             when {
-                merged.size > UserDictionaryFile.MAX_WORDS -> message.text = TOO_MANY
+                imported.tooMany || merged.size > UserDictionaryText.MAX_WORDS -> message.text = TOO_MANY
                 added == 0 -> message.text = "取り込める語がありませんでした。$notes"
                 else -> save(merged, "$added 個を取り込みました。$notes")
             }
@@ -256,6 +256,6 @@ class UserDictionaryActivity : Activity() {
         const val REQUEST_IMPORT = 1
         const val REQUEST_EXPORT = 2
         const val EXPORT_NAME = "dictionary.txt"
-        const val TOO_MANY = "登録できる語は ${UserDictionaryFile.MAX_WORDS} 個までです。"
+        const val TOO_MANY = "登録できる語は ${UserDictionaryText.MAX_WORDS} 個までです。"
     }
 }

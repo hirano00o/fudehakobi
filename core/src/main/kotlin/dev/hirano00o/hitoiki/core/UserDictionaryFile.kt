@@ -17,15 +17,20 @@ import java.util.zip.ZipInputStream
  * （Gboard の書き出し）。利用者が選んだファイルは信用しない。大きさに上限を置き、文字コードが合わなければ断る。
  */
 object UserDictionaryFile {
-    /** 読むファイルと、zip から取り出す中身の大きさの上限。登録できる語の上限（[MAX_WORDS]）に対して十分に大きい。 */
+    /**
+     * 読むファイルの大きさの上限。zip では、目当てでない項目も含めて、展開した量の合計の上限でもある。
+     * 登録できる語の上限（[UserDictionaryText.MAX_WORDS]）に対して十分に大きい。
+     */
     const val MAX_BYTES = 8 * 1024 * 1024
 
-    /** 辞書に持てる語の数の上限。一覧をそのまま画面に出すので、多すぎる取り込みを断る。 */
-    const val MAX_WORDS = 50_000
+    /** zip の中で見る項目の数の上限。Gboard の書き出しは、項目が 1 つ。 */
+    const val MAX_ZIP_ENTRIES = 16
 
     const val ZIP_ENTRY = "dictionary.txt"
 
     enum class Failure { TOO_LARGE, NOT_TEXT, NO_DICTIONARY_IN_ZIP }
+
+    private val SKIP_BUFFER_BYTES = 64 * 1024
 
     class Rejected(val failure: Failure) : IOException(failure.name)
 
@@ -35,29 +40,46 @@ object UserDictionaryFile {
 
     /** @throws Rejected 受け付けられないファイル。 @throws IOException 読めなかった。 */
     fun read(input: InputStream): String {
-        val bytes = readLimited(input)
+        val bytes = readLimited(input, MAX_BYTES)
         return decode(if (bytes.startsWith(ZIP_MAGIC)) unzip(bytes) else bytes)
     }
 
-    private fun readLimited(input: InputStream): ByteArray {
+    /** [limit] バイトまで読む。超えたら断る。 */
+    private fun readLimited(input: InputStream, limit: Int): ByteArray {
         // InputStream.readNBytes は、古い Android にないので使わない。
         val out = ByteArrayOutputStream()
-        val buffer = ByteArray(64 * 1024)
+        val buffer = ByteArray(SKIP_BUFFER_BYTES)
         while (true) {
             val read = input.read(buffer)
             if (read < 0) return out.toByteArray()
-            if (out.size() + read > MAX_BYTES) throw Rejected(Failure.TOO_LARGE)
+            if (out.size() + read > limit) throw Rejected(Failure.TOO_LARGE)
             out.write(buffer, 0, read)
         }
     }
 
     private fun unzip(bytes: ByteArray): ByteArray {
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            while (true) {
+            // 目当てでない項目も、次へ進むには展開して読み飛ばすことになる。その量も上限に数える。
+            var left = MAX_BYTES
+            repeat(MAX_ZIP_ENTRIES) {
                 val entry = zip.nextEntry ?: throw Rejected(Failure.NO_DICTIONARY_IN_ZIP)
                 // 中身は書き出さないので、名前にフォルダが付いていても害はない。末尾の名前だけを見る。
-                if (!entry.isDirectory && entry.name.substringAfterLast('/') == ZIP_ENTRY) return readLimited(zip)
+                if (!entry.isDirectory && entry.name.substringAfterLast('/') == ZIP_ENTRY) return readLimited(zip, left)
+                left -= skipLimited(zip, left)
             }
+            throw Rejected(Failure.NO_DICTIONARY_IN_ZIP)
+        }
+    }
+
+    /** いまの項目を終わりまで読み飛ばし、読んだ量を返す。[limit] バイトを超えたら断る。 */
+    private fun skipLimited(input: InputStream, limit: Int): Int {
+        val buffer = ByteArray(SKIP_BUFFER_BYTES)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) return total
+            total += read
+            if (total > limit) throw Rejected(Failure.TOO_LARGE)
         }
     }
 

@@ -138,8 +138,12 @@ object UserDictionaryText {
      * @property words 読めた語。読み、単語、品詞が同じ語は、最初の 1 つだけ（Mozc も読み込みのときにまとめる）
      * @property skipped 列が足りないか、登録できない語だったので、飛ばした行の数
      * @property posReplaced 品詞が分からなかったので、名詞にした語の数
+     * @property tooMany 語が [MAX_WORDS] を超えたので、途中で読むのをやめた。[words] は途中までの分
      */
-    data class Imported(val words: List<UserWord>, val skipped: Int, val posReplaced: Int)
+    data class Imported(val words: List<UserWord>, val skipped: Int, val posReplaced: Int, val tooMany: Boolean = false)
+
+    /** 辞書に持てる語の数の上限。一覧をそのまま画面に出すので、多すぎる登録と取り込みを断る。 */
+    const val MAX_WORDS = 50_000
 
     private const val GBOARD_HEADER = "# gboard dictionary version:1"
     private const val BOM = '\uFEFF'
@@ -147,7 +151,8 @@ object UserDictionaryText {
     fun parse(text: String): Imported {
         val lines = text.trimStart(BOM).lineSequence().map { it.trimEnd('\r') }.filter { it.isNotEmpty() }.toList()
         val gboard = lines.firstOrNull()?.lowercase()?.startsWith(GBOARD_HEADER) == true
-        val words = ArrayList<UserWord>()
+        // 読み、単語、品詞が同じ語は、最初の 1 つだけを残す。
+        val words = LinkedHashMap<Triple<String, String, UserWordPos>, UserWord>()
         var skipped = 0
         var posReplaced = 0
         for (line in lines) {
@@ -165,9 +170,11 @@ object UserDictionaryText {
                 continue
             }
             if (pos == null) posReplaced++
-            words += word
+            words.putIfAbsent(Triple(word.reading, word.word, word.pos), word)
+            // 大きなファイルの全部を語にしない。上限を超えた時点でやめる。
+            if (words.size > MAX_WORDS) return Imported(words.values.take(MAX_WORDS), skipped, posReplaced, tooMany = true)
         }
-        return Imported(UserWord.merge(emptyList(), words), skipped, posReplaced)
+        return Imported(words.values.toList(), skipped, posReplaced)
     }
 
     fun format(words: List<UserWord>): String =

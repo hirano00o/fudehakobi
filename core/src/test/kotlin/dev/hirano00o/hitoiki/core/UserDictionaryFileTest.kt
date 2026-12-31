@@ -70,6 +70,20 @@ class UserDictionaryFileTest {
         assertRejected(Failure.TOO_LARGE, ByteArray(UserDictionaryFile.MAX_BYTES + 1) { 'a'.code.toByte() })
     }
 
+    @Test fun 目当てでない項目を展開した量も上限に数える() {
+        val big = ByteArray(UserDictionaryFile.MAX_BYTES + 1) { 'a'.code.toByte() }
+        assertRejected(Failure.TOO_LARGE, zip("other.txt" to big, "dictionary.txt" to text.toByteArray()))
+        // 合わせて上限を超える。
+        val half = ByteArray(UserDictionaryFile.MAX_BYTES / 2 + 1) { 'a'.code.toByte() }
+        assertRejected(Failure.TOO_LARGE, zip("other.txt" to half, "dictionary.txt" to half))
+    }
+
+    @Test fun 項目の多いzipは目当てが後ろにあっても見つからない扱いにする() {
+        val fillers = (1..UserDictionaryFile.MAX_ZIP_ENTRIES).map { "$it.txt" to ByteArray(0) }.toTypedArray()
+        assertRejected(Failure.NO_DICTIONARY_IN_ZIP, zip(*fillers, "dictionary.txt" to text.toByteArray()))
+        assertEquals(text, read(zip(*fillers.drop(1).toTypedArray(), "dictionary.txt" to text.toByteArray())))
+    }
+
     @Test fun 展開すると上限を超えるzipは断る() {
         // 同じ字の並びは小さく縮むので、zip 自体は上限に収まる。
         val packed = zip("dictionary.txt" to ByteArray(UserDictionaryFile.MAX_BYTES + 1) { 'a'.code.toByte() })
