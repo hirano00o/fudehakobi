@@ -166,7 +166,8 @@ class LiveConversionController(
         if (word != null) {
             val plain = !key.ctrl && !key.shift && !key.alt
             when {
-                plain && key.special == SpecialKey.ENTER -> return commitOurselves(word)
+                // Shift や Ctrl と一緒でも、表示しているものを確定する。Mozc に送ると、かなが確定される。
+                key.special == SpecialKey.ENTER -> return commitOurselves(word)
 
                 // かなに戻す。自動変換の ESC と同じく、次の編集まで出し直さない。
                 plain && key.special == SpecialKey.ESCAPE -> {
@@ -315,7 +316,7 @@ class LiveConversionController(
         output = out
         if (!out.converting) {
             // 想定外の応答。変換せず、エンジンが返した状態に合わせる。
-            phase = if (out.segments.isEmpty()) Phase.IDLE else Phase.COMPOSING
+            if (out.segments.isEmpty()) clearState() else phase = Phase.COMPOSING
             return out != before
         }
         phase = Phase.LIVE

@@ -392,6 +392,35 @@ class LiveConversionControllerTest {
         assertFalse(press(SpecialKey.ENTER).consumed)
     }
 
+    @Test fun 英字の表記の表示中はShiftやCtrlと一緒のEnterでも表記を確定する() {
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.onKey(ImeKey.of(SpecialKey.ENTER, shift = true)).commit)
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.onKey(ImeKey.of(SpecialKey.ENTER, ctrl = true)).commit)
+        assertTrue(engine.commits.isEmpty())
+    }
+
+    @Test fun 候補を選んでいる間に打ち始めた綴りは新しく数える() {
+        type("にのります"); timer.fire(); press(SpecialKey.SPACE)
+        assertEquals(Phase.SELECTING, c.view.phase)
+        // Mozc が選んだ候補を確定して、g から新しい入力を始める。
+        assertEquals("に載ります", type("g").commit)
+        type("ithub"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+    }
+
+    @Test fun 句読点で確定した後に打った綴りは新しく数える() {
+        type("にのります"); timer.fire(); type(".")
+        type("github"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+        // 句読点で終わる読みの続きとして打ち始めたときも同じ。
+        press(SpecialKey.ENTER)
+        type("にのります.")
+        assertEquals("に乗ります。", type("g").commit)
+        type("ithub"); timer.fire()
+        assertEquals("GitHub", c.view.text)
+    }
+
     @Test fun 英字の表記の表示中に続きを打つとかなに戻る() {
         type("github"); timer.fire()
         val r = type("u")
