@@ -20,6 +20,7 @@ import android.view.inputmethod.InputConnection
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import dev.hirano00o.hitoiki.LearningData
 import dev.hirano00o.hitoiki.ai.LocalCorrector
 import dev.hirano00o.hitoiki.core.FeedbackStore
 import dev.hirano00o.hitoiki.core.KeyResult
@@ -31,7 +32,6 @@ import dev.hirano00o.hitoiki.core.Timer
 import dev.hirano00o.hitoiki.core.ViewState
 import dev.hirano00o.hitoiki.mozc.MozcEngine
 import dev.hirano00o.hitoiki.settings.Settings
-import java.io.File
 
 /** 物理キーボード用の IME。変換の状態は [LiveConversionController] が持ち、ここは Android との橋渡しだけをする。 */
 class HitoikiImeService : InputMethodService() {
@@ -87,9 +87,14 @@ class HitoikiImeService : InputMethodService() {
         super.onCreate()
         settings = Settings(this)
         floating = FloatingCandidates(this, ::select)
-        val mozc = MozcEngine.create(this) ?: return
+        Settings.clearLearningNow = ::clearLearningIfPending
+        val mozc = MozcEngine.create(this)
+        if (mozc == null) {
+            clearLearningIfPending()
+            return
+        }
         engine = mozc
-        val store = FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE)).also { feedback = it }
+        val store = LearningData.feedback(this).also { feedback = it }
         val ai = LocalCorrector(this, handler, settings.correctionTimeoutMs) { id, text -> controller?.onCorrection(id, text) }
         corrector = ai
         controller = LiveConversionController(
@@ -100,9 +105,28 @@ class HitoikiImeService : InputMethodService() {
             leftContext = { leftContext },
             onAsyncUpdate = { render("", it) },
         )
+        clearLearningIfPending()
+    }
+
+    /**
+     * 設定画面で頼まれていたら、学習内容（Mozc の変換履歴、AI 補正の採否、最近使った絵文字）を消す。
+     * 変換の途中なら、画面の文字は残して、変換をやめてから消す。
+     */
+    private fun clearLearningIfPending() {
+        if (!settings.clearLearningPending) return
+        // 起動の途中（変換が始まっていない）では、画面を触らない。
+        controller?.takeIf { !it.isIdle }?.let(::dropComposition)
+        // 変換履歴と、予測の学習。Mozc の側で、書き換えの学習（Rewriter）と予測の履歴（Predictor）を消す。
+        engine?.clearHistory()
+        // 読み込んである採否を消す。ファイルと最近使った絵文字は、IME が動いていなくても消せるので、設定の側で消す。
+        feedback?.clear()
+        LearningData.clear(this)
+        if (emojiPanelLazy.isInitialized()) emojiPanel.reset()
+        settings.clearLearningPending = false
     }
 
     override fun onDestroy() {
+        Settings.clearLearningNow = null
         handler.removeCallbacksAndMessages(null)
         floating?.dismiss()
         if (emojiPanelLazy.isInitialized()) emojiPanel.hide()

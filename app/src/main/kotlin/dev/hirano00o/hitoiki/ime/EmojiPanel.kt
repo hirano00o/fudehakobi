@@ -196,7 +196,7 @@ internal class EmojiPanel(
      * 端末の中（アプリの設定の保存先）にだけ置く。
      */
     private inner class Recent : RecentEmojiProvider {
-        private val prefs = context.getSharedPreferences("emoji", Context.MODE_PRIVATE)
+        private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
         override suspend fun getRecentEmojiList(): List<String> =
             prefs.getString(KEY, "").orEmpty().split(SEPARATOR).filter { it.isNotEmpty() }
@@ -209,23 +209,29 @@ internal class EmojiPanel(
         }
     }
 
-    private companion object {
-        const val TAG = "HitoikiIme"
-        const val HEIGHT_DP = 360
-        const val MARGIN_DP = 16
-        const val STATUS_BAR_DP = 48
+    companion object {
+        /** 最近使った絵文字を消す。出ている一覧には、[reset] して作り直すまで残る。 */
+        fun clearRecent(context: Context) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY).apply()
+        }
+
+        private const val PREFS = "emoji"
+        private const val TAG = "HitoikiIme"
+        private const val HEIGHT_DP = 360
+        private const val MARGIN_DP = 16
+        private const val STATUS_BAR_DP = 48
 
         /** 一覧の下端と、IME のウィンドウの上端（ウィンドウがなければ画面の下端）との間。 */
-        const val BOTTOM_GAP_DP = 32
+        private const val BOTTOM_GAP_DP = 32
 
         /** ✕ の押せる範囲の一辺。 */
-        const val CLOSE_DP = 48
-        const val PADDING_DP = 8
-        const val CORNER_DP = 24f
-        const val ELEVATION_DP = 8f
-        const val TITLE_SP = 18f
-        const val KEY = "recent"
-        const val SEPARATOR = "\n"
-        const val MAX_RECENT = 36
+        private const val CLOSE_DP = 48
+        private const val PADDING_DP = 8
+        private const val CORNER_DP = 24f
+        private const val ELEVATION_DP = 8f
+        private const val TITLE_SP = 18f
+        private const val KEY = "recent"
+        private const val SEPARATOR = "\n"
+        private const val MAX_RECENT = 36
     }
 }
