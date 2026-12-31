@@ -1,11 +1,16 @@
 package dev.hirano00o.hitoiki.settings
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
@@ -14,11 +19,16 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import dev.hirano00o.hitoiki.ai.CorrectorBenchmark
 import dev.hirano00o.hitoiki.ime.KeyMapper
 
 class SettingsActivity : Activity() {
     private lateinit var settings: Settings
     private lateinit var emojiKeyLabel: TextView
+    private lateinit var benchmarkResult: TextView
+
+    /** 速度を測っている最中だけ入る。 */
+    private var benchmark: CorrectorBenchmark? = null
 
     /** 絵文字の一覧を出すキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
     private var capturedKeyCode = 0
@@ -97,6 +107,16 @@ class SettingsActivity : Activity() {
         )
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
+        column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
+        column.addView(
+            button("速度の結果をコピーする") {
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("ひといき AI 補正の速度", benchmarkResult.text))
+            },
+        )
+        benchmarkResult = TextView(this).apply { setTextIsSelectable(true) }
+        column.addView(benchmarkResult)
+
         setContentView(
             ScrollView(this).apply {
                 addView(column)
@@ -113,7 +133,34 @@ class SettingsActivity : Activity() {
         // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
         Settings.capturingEmojiKey = false
         showEmojiKey()
+        stopBenchmark()
         super.onPause()
+    }
+
+    /** 決まった例文で測る。入力した内容は使わない。測っている間に打つと、結果が遅く出る。 */
+    private fun startBenchmark() {
+        if (benchmark != null) return
+        // 画面が消えると、画面を離れた扱いになって止まる。測っている間は消さない。
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        benchmarkResult.text = "測っています。終わるまで、文字を打たずにお待ちください。"
+        benchmark = CorrectorBenchmark(
+            this,
+            Handler(Looper.getMainLooper()),
+            onLine = { benchmarkResult.append("\n$it") },
+            onDone = {
+                benchmark = null
+                window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                benchmarkResult.append("\n終わりました。")
+            },
+        ).also { it.start() }
+    }
+
+    private fun stopBenchmark() {
+        val running = benchmark ?: return
+        running.stop()
+        benchmark = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        benchmarkResult.append("\n途中でやめました。")
     }
 
     /**

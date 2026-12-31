@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kotlin、シェルスクリプト、ワークフローの lint と、権限を宣言していないことの確認。
+# Kotlin、シェルスクリプト、ワークフローの lint と、速度を測る例文の一致、権限を宣言していないことの確認。
 # ktlint、shellcheck、actionlint が必要。ktlint と actionlint の版は .github/workflows/ci.yml に合わせる。
 # CI の shellcheck は、ランナーに入っている版を使う。
 set -euo pipefail
@@ -8,4 +8,12 @@ cd "$(dirname "$0")/.."
 ktlint 'core/**/*.kt' 'app/**/*.kt' '*.kts' '*/*.kts' '!**/build/**'
 shellcheck scripts/*.sh
 actionlint
+
+# 速度を測る例文が、ホスト用（bench.cc）とアプリ用（CorrectionBenchmark.kt）でそろっていること。
+bench_cases() { grep -oE '"[^"]+", *"[^"]*"' "$1"; }
+[[ -n "$(bench_cases native/ai/bench.cc || true)" ]] ||
+  { echo "bench.cc から、速度を測る例文を拾えない" >&2; exit 1; }
+diff <(bench_cases native/ai/bench.cc) <(bench_cases core/src/main/kotlin/dev/hirano00o/hitoiki/core/CorrectionBenchmark.kt) ||
+  { echo "速度を測る例文が、bench.cc と CorrectionBenchmark.kt で違う" >&2; exit 1; }
+
 scripts/check_no_permissions.sh
