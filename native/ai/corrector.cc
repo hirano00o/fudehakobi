@@ -7,7 +7,7 @@
 
 #include "llama.h"
 
-namespace hitoiki {
+namespace fudehakobi {
 namespace {
 
 using Clock = std::chrono::steady_clock;
@@ -181,4 +181,4 @@ std::optional<std::string> Corrector::Convert(
   return finish(std::nullopt);
 }
 
-}  // namespace hitoiki
+}  // namespace fudehakobi

@@ -18,7 +18,7 @@ dependencies {
 }
 
 tasks.test {
-    // 結果は Gradle から見えない条件（Mozc の有無、HITOIKI_REQUIRE_MOZC）で変わるので、前の結果を使い回さない。
+    // 結果は Gradle から見えない条件（Mozc の有無、FUDEHAKOBI_REQUIRE_MOZC）で変わるので、前の結果を使い回さない。
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }
     testLogging {

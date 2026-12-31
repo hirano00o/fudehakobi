@@ -7,11 +7,11 @@ plugins {
 }
 
 android {
-    namespace = "dev.hirano00o.hitoiki"
+    namespace = "dev.hirano00o.fudehakobi"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.hirano00o.hitoiki"
+        applicationId = "dev.hirano00o.fudehakobi"
         minSdk = 30
         targetSdk = 35
         versionCode = 1
@@ -19,11 +19,11 @@ android {
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
-                targets += "hitoiki_ai"
+                targets += "fudehakobi_ai"
                 // debug ビルドでも推論部分は最適化する。最適化なしでは実用にならないほど遅い。
                 arguments += "-DCMAKE_BUILD_TYPE=Release"
                 // CI では警告をエラーにする。手元では、NDK の版による警告の差でビルドを止めない。
-                if (System.getenv("CI") == "true") arguments += "-DHITOIKI_WARNINGS_AS_ERRORS=ON"
+                if (System.getenv("CI") == "true") arguments += "-DFUDEHAKOBI_WARNINGS_AS_ERRORS=ON"
             }
         }
     }
@@ -32,13 +32,13 @@ android {
         cmake { path = file("../native/ai/CMakeLists.txt") }
     }
 
-    // HITOIKI_DEBUG_KEYSTORE があれば、debug の APK をその鍵で署名する（.github/workflows/apk.yml）。
+    // FUDEHAKOBI_DEBUG_KEYSTORE があれば、debug の APK をその鍵で署名する（.github/workflows/apk.yml）。
     // 鍵が毎回同じなら、前の APK の上に入れられる。なければ、その環境の debug の鍵を使う。
-    System.getenv("HITOIKI_DEBUG_KEYSTORE")?.let { keystore ->
+    System.getenv("FUDEHAKOBI_DEBUG_KEYSTORE")?.let { keystore ->
         signingConfigs.getByName("debug") {
             storeFile = file(keystore)
             storeType = "pkcs12"
-            storePassword = System.getenv("HITOIKI_DEBUG_KEYSTORE_PASSWORD")
+            storePassword = System.getenv("FUDEHAKOBI_DEBUG_KEYSTORE_PASSWORD")
             keyAlias = "hitoiki-debug"
             keyPassword = storePassword
         }

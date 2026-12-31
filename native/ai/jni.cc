@@ -1,4 +1,4 @@
-// dev.hirano00o.hitoiki.ai.NativeCorrector の実装。
+// dev.hirano00o.fudehakobi.ai.NativeCorrector の実装。
 // Java の文字列は UTF-16 と「修正 UTF-8」で扱われるため、変換は Kotlin 側に任せ、
 // ここでは標準の UTF-8 のバイト列だけを受け渡す。
 #include <jni.h>
@@ -17,8 +17,8 @@ std::string ToString(JNIEnv* env, jbyteArray a) {
   return s;
 }
 
-hitoiki::Corrector* From(jlong handle) {
-  return reinterpret_cast<hitoiki::Corrector*>(handle);
+fudehakobi::Corrector* From(jlong handle) {
+  return reinterpret_cast<fudehakobi::Corrector*>(handle);
 }
 
 }  // namespace
@@ -26,17 +26,17 @@ hitoiki::Corrector* From(jlong handle) {
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_dev_hirano00o_hitoiki_ai_NativeCorrector_nativeLoad(
+Java_dev_hirano00o_fudehakobi_ai_NativeCorrector_nativeLoad(
     JNIEnv* env, jclass, jbyteArray path, jint threads, jint timeout_ms) {
-  hitoiki::CorrectorOptions options;
+  fudehakobi::CorrectorOptions options;
   options.threads = threads;
   options.timeout = std::chrono::milliseconds(timeout_ms);
   return reinterpret_cast<jlong>(
-      hitoiki::Corrector::Load(ToString(env, path), options).release());
+      fudehakobi::Corrector::Load(ToString(env, path), options).release());
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_dev_hirano00o_hitoiki_ai_NativeCorrector_nativeConvert(
+Java_dev_hirano00o_fudehakobi_ai_NativeCorrector_nativeConvert(
     JNIEnv* env, jclass, jlong handle, jbyteArray reading, jbyteArray context) {
   const auto r = From(handle)->Convert(ToString(env, reading), ToString(env, context));
   if (!r.has_value()) return nullptr;
@@ -49,12 +49,12 @@ Java_dev_hirano00o_hitoiki_ai_NativeCorrector_nativeConvert(
 }
 
 JNIEXPORT void JNICALL
-Java_dev_hirano00o_hitoiki_ai_NativeCorrector_nativeCancel(JNIEnv*, jclass, jlong handle) {
+Java_dev_hirano00o_fudehakobi_ai_NativeCorrector_nativeCancel(JNIEnv*, jclass, jlong handle) {
   From(handle)->Cancel();
 }
 
 JNIEXPORT void JNICALL
-Java_dev_hirano00o_hitoiki_ai_NativeCorrector_nativeFree(JNIEnv*, jclass, jlong handle) {
+Java_dev_hirano00o_fudehakobi_ai_NativeCorrector_nativeFree(JNIEnv*, jclass, jlong handle) {
   delete From(handle);
 }
 
