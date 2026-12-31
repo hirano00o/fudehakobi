@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kotlin、シェルスクリプト、ワークフローの lint、顔文字を足すスクリプトのテストと、速度を測る例文の一致、権限を宣言していないことの確認。
+# Kotlin、シェルスクリプト、ワークフローの lint、辞書に語と顔文字を足すスクリプトのテストと、速度を測る例文の一致、権限を宣言していないことの確認。
 # ktlint、shellcheck、actionlint が必要。ktlint と actionlint の版は .github/workflows/ci.yml に合わせる。
 # CI の shellcheck は、ランナーに入っている版を使う。
 set -euo pipefail
@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 
 ktlint 'core/**/*.kt' 'app/**/*.kt' '*.kts' '*/*.kts' '!**/build/**'
 shellcheck scripts/*.sh
+python3 scripts/add_dictionary_words_test.py
 python3 scripts/add_emoticons_test.py
 actionlint
 

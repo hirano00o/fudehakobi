@@ -8,6 +8,7 @@ on:
     paths: &paths
       - .github/workflows/apk.yml
       - scripts/build_mozc.sh
+      - scripts/add_dictionary_words.py
       - scripts/add_emoticons.py
       - data/emoticons.tsv
       - scripts/fetch_deps.sh
@@ -56,7 +57,7 @@ jobs:
           path: |
             app/src/main/jniLibs/arm64-v8a/libmozc.so
             app/src/main/assets/mozc.data
-          key: mozc-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+          key: mozc-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
       - name: Bazel のキャッシュの復元
         if: steps.mozc.outputs.cache-hit != 'true'
@@ -64,7 +65,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+          key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
         env:

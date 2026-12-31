@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/mozc-host
-          key: mozc-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+          key: mozc-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       - name: 依存物の取得
         if: steps.mozc.outputs.cache-hit != 'true'
         run: SKIP_MODEL=1 scripts/fetch_deps.sh
@@ -99,7 +99,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+          key: bazel-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
         env:
@@ -132,6 +132,8 @@ jobs:
       - name: 変換制御のテスト（固定した版の Mozc）
         env:
           HITOIKI_REQUIRE_MOZC: 1
+          # このジョブの Mozc は、追加の語を足した辞書を持つ。足した語が変換に出ることも確かめる。
+          HITOIKI_ADDED_WORDS: 1
           # このジョブの Mozc は、自作の顔文字を足した辞書を持つ。足した顔文字が候補に出ることも確かめる。
           HITOIKI_ADDED_EMOTICONS: 1
         # :app を構成しない（NDK の取得を避ける）。
@@ -157,7 +159,7 @@ jobs:
           path: app/src/main/assets/*.gguf
           key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
       - name: 依存物の取得
-        run: scripts/fetch_deps.sh
+        run: SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       - name: ビルド
         run: |
           sudo apt-get update
@@ -194,7 +196,7 @@ jobs:
           java-version: 17
           cache: gradle
       - name: 依存物の取得（モデルと Mozc の成果物は除く）
-        run: SKIP_MODEL=1 scripts/fetch_deps.sh
+        run: SKIP_MODEL=1 SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       # libmozc.so とモデルは入らない。Kotlin と JNI がビルドできることだけを確かめる。
       - name: ビルド、テスト、Android lint
         run: ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
