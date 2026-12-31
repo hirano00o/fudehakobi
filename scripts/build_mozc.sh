@@ -22,6 +22,8 @@ python3 build_tools/update_deps.py --noqt
 python3 "$ROOT/scripts/add_dictionary_words.py"
 # 自作の顔文字の一覧を、作る前に Mozc の顔文字データへ足す。Mozc のコードは変えない。
 python3 "$ROOT/scripts/add_emoticons.py"
+# 辞書にある英字の表記（GitHub など）を一覧にして、アプリに置く。足した語も含めるので、足した後に作る。
+python3 "$ROOT/scripts/make_english_words.py"
 
 # アプリは arm64-v8a だけを対象にするので、ほかの ABI（package に含まれる）は作らない。
 common=(--config release_build)

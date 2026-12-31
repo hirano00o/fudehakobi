@@ -48,9 +48,17 @@ class FakeCorrector : Corrector {
     }
 }
 
-/** ひらがなを 1 打鍵 1 文字で受け取る、Mozc の代役。状態遷移は MS-IME キーマップに合わせてある。 */
+/**
+ * ひらがなを 1 打鍵 1 文字で受け取る、Mozc の代役。状態遷移は MS-IME キーマップに合わせてある。
+ *
+ * 英小文字はローマ字として受け取る。[ROMAJI] にある綴りだけをかなにし、かなにならない字は、
+ * Mozc と同じく全角の英字のまま読みに残す。
+ */
 class FakeEngine(private val dictionary: Map<String, List<String>>) : ConversionEngine {
     private var reading = ""
+
+    /** [reading] の末尾にある、かなになっていないローマ字の数。 */
+    private var pending = 0
     private var index = -1
     val learned = mutableListOf<Pair<String, String>>()
     val commits = mutableListOf<String>()
@@ -62,7 +70,7 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
         val converting = index >= 0
         key.char?.let {
             val commit = if (converting) commit() else ""
-            reading += typed(it)
+            if (it in 'a'..'z') romaji(it) else reading += typed(it).also { pending = 0 }
             return out(commit)
         }
         when (key.special) {
@@ -73,12 +81,17 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
 
             SpecialKey.ESCAPE -> {
                 if (reading.isEmpty()) return EngineOutput(consumed = false)
-                if (converting) index = -1 else reading = ""
+                if (converting) index = -1 else reset()
             }
 
             SpecialKey.BACKSPACE -> {
                 if (reading.isEmpty()) return EngineOutput(consumed = false)
-                if (converting) index = -1 else reading = reading.dropLast(1)
+                if (converting) {
+                    index = -1
+                } else {
+                    reading = reading.dropLast(1)
+                    pending = maxOf(pending - 1, 0)
+                }
             }
 
             SpecialKey.ENTER -> {
@@ -98,6 +111,7 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
 
     override fun reset() {
         reading = ""
+        pending = 0
         index = -1
     }
 
@@ -110,6 +124,13 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
         reading.lastOrNull()?.isDigit() == true && c == '.' -> '．'
         reading.lastOrNull()?.isDigit() == true && c == ',' -> '，'
         else -> MARKS[c] ?: c
+    }
+
+    private fun romaji(c: Char) {
+        val typed = reading.takeLast(pending).map { it - 'ａ'.code + 'a'.code }.joinToString("") + c
+        val kana = ROMAJI[typed]
+        reading = reading.dropLast(pending) + (kana ?: typed.map { it - 'a'.code + 'ａ'.code }.joinToString(""))
+        pending = if (kana == null) typed.length else 0
     }
 
     private fun candidates() = dictionary[reading] ?: listOf(reading)
@@ -135,5 +156,6 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
 
     private companion object {
         val MARKS = mapOf(',' to '、', '.' to '。', '!' to '！', '?' to '？')
+        val ROMAJI = mapOf("gi" to "ぎ", "thu" to "てゅ", "bu" to "ぶ", "vi" to "ゔぃ", "te" to "て")
     }
 }

@@ -9,6 +9,7 @@ ktlint 'core/**/*.kt' 'app/**/*.kt' '*.kts' '*/*.kts' '!**/build/**'
 shellcheck scripts/*.sh
 python3 scripts/add_dictionary_words_test.py
 python3 scripts/add_emoticons_test.py
+python3 scripts/make_english_words_test.py
 actionlint
 
 # 速度を測る例文が、ホスト用（bench.cc）とアプリ用（CorrectionBenchmark.kt）でそろっていること。

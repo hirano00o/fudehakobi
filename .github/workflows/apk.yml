@@ -10,6 +10,7 @@ on:
       - scripts/build_mozc.sh
       - scripts/add_dictionary_words.py
       - scripts/add_emoticons.py
+      - scripts/make_english_words.py
       - data/emoticons.tsv
       - scripts/fetch_deps.sh
       - scripts/check_apk_signature.sh
@@ -57,7 +58,8 @@ jobs:
           path: |
             app/src/main/jniLibs/arm64-v8a/libmozc.so
             app/src/main/assets/mozc.data
-          key: mozc-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+            app/src/main/assets/english_words.txt
+          key: mozc-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'scripts/make_english_words.py', 'data/emoticons.tsv') }}
       # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
       - name: Bazel のキャッシュの復元
         if: steps.mozc.outputs.cache-hit != 'true'
@@ -65,7 +67,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+          key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'scripts/make_english_words.py', 'data/emoticons.tsv') }}
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
         env:
@@ -97,7 +99,7 @@ jobs:
         run: |
           files=$(unzip -Z1 "$APK")
           for f in lib/arm64-v8a/libmozc.so lib/arm64-v8a/libhitoiki_ai.so \
-            assets/mozc.data assets/nagamochi-v1-stage2-Q5_K_M.gguf; do
+            assets/mozc.data assets/english_words.txt assets/nagamochi-v1-stage2-Q5_K_M.gguf; do
             grep -Fxq "$f" <<<"$files" || { echo "APK に $f がない" >&2; exit 1; }
           done
           ls -l "$APK"
