@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
@@ -27,6 +28,8 @@ import dev.hirano00o.fudehakobi.ime.KeyMapper
 class SettingsActivity : Activity() {
     private lateinit var settings: Settings
     private lateinit var emojiKeyLabel: TextView
+
+    /** 速度の測定を出す版（debug）でだけ入る。 */
     private lateinit var benchmarkResult: TextView
 
     /** 速度を測っている最中だけ入る。 */
@@ -138,16 +141,8 @@ class SettingsActivity : Activity() {
         section(column, "辞書")
         column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
 
-        section(column, "速度の測定")
-        column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
-        column.addView(
-            button("速度の結果をコピーする") {
-                getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("ふではこび AI 補正の速度", benchmarkResult.text))
-            },
-        )
-        benchmarkResult = TextView(this).apply { setTextIsSelectable(true) }
-        column.addView(benchmarkResult)
+        // 速度の測定は開発のためのもの。配る版（release）には出さない。
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) addBenchmark(column)
 
         setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
@@ -158,6 +153,19 @@ class SettingsActivity : Activity() {
         showEmojiKey()
         stopBenchmark()
         super.onPause()
+    }
+
+    private fun addBenchmark(column: LinearLayout) {
+        section(column, "速度の測定")
+        column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
+        column.addView(
+            button("速度の結果をコピーする") {
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("ふではこび AI 補正の速度", benchmarkResult.text))
+            },
+        )
+        benchmarkResult = TextView(this).apply { setTextIsSelectable(true) }
+        column.addView(benchmarkResult)
     }
 
     /** 決まった例文で測る。入力した内容は使わない。測っている間に打つと、結果が遅く出る。 */
