@@ -5,9 +5,11 @@ import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
@@ -42,6 +44,7 @@ class SettingsActivity : Activity() {
             setPadding(pad, pad, pad, pad)
         }
 
+        section(column, "はじめに")
         column.addView(
             button("1. ふではこびを有効にする") {
                 startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -53,7 +56,9 @@ class SettingsActivity : Activity() {
             },
         )
         column.addView(EditText(this).apply { hint = "ここで試し打ち（Ctrl+Space で日本語／英数）" })
+        column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
+        section(column, "変換")
         column.addView(toggle("ライブ変換", settings.liveConversion) { settings.liveConversion = it })
         slider(column, "変換までの待ち時間", 0, 1000, settings.liveDelayMs) { settings.liveDelayMs = it }
         column.addView(
@@ -64,6 +69,9 @@ class SettingsActivity : Activity() {
         column.addView(
             toggle("「！」「？」でそこまでを確定する", settings.commitOnExclamation) { settings.commitOnExclamation = it },
         )
+        column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
+
+        section(column, "AI 補正")
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         slider(
             column,
@@ -72,6 +80,8 @@ class SettingsActivity : Activity() {
             Settings.CORRECTION_TIMEOUT_MAX_MS,
             settings.correctionTimeoutMs,
         ) { settings.correctionTimeoutMs = it }
+
+        section(column, "学習")
         column.addView(toggle("学習（変換履歴と AI 補正の採否）", settings.learning) { settings.learning = it })
         val cleared = TextView(this)
         column.addView(
@@ -93,7 +103,8 @@ class SettingsActivity : Activity() {
             },
         )
         column.addView(cleared)
-        column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
+
+        section(column, "候補一覧")
         column.addView(
             toggle("候補一覧を入力中の文字の近くに出す（オフ、または対応していないアプリでは画面の最下部）", settings.floatingCandidates) {
                 settings.floatingCandidates = it
@@ -104,6 +115,8 @@ class SettingsActivity : Activity() {
                 settings.verticalCandidates = it
             },
         )
+
+        section(column, "キーの割り当て")
         emojiKeyLabel = TextView(this)
         showEmojiKey()
         column.addView(emojiKeyLabel)
@@ -121,9 +134,11 @@ class SettingsActivity : Activity() {
                 showEmojiKey()
             },
         )
-        column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
-        column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
+        section(column, "辞書")
+        column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
+
+        section(column, "速度の測定")
         column.addView(button("AI 補正の速度を測る（数分かかることがあります。画面を離れるとやめます）") { startBenchmark() })
         column.addView(
             button("速度の結果をコピーする") {
@@ -216,6 +231,22 @@ class SettingsActivity : Activity() {
         }
     }
 
+    /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
+    private fun section(column: LinearLayout, title: String) {
+        val density = resources.displayMetrics.density
+        // 最初の見出しの上は、画面の余白だけにする。
+        val above = if (column.childCount == 0) 0 else (SECTION_GAP_ABOVE_DP * density).toInt()
+        column.addView(
+            TextView(this).apply {
+                text = title
+                setTypeface(typeface, Typeface.BOLD)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, SECTION_TEXT_SP)
+                setPadding(0, above, 0, (SECTION_GAP_BELOW_DP * density).toInt())
+                isAccessibilityHeading = true
+            },
+        )
+    }
+
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
         setOnClickListener { onClick() }
@@ -254,6 +285,11 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val SLIDER_STEP_MS = 50
+
+        /** 種別の見出しの上下の空き。上を広く取って、見出しを下の項目に寄せる。 */
+        const val SECTION_GAP_ABOVE_DP = 24
+        const val SECTION_GAP_BELOW_DP = 6
+        const val SECTION_TEXT_SP = 18f
 
         /** 設定画面に出す、修飾キーの名前。 */
         val MODIFIER_NAMES = listOf(
