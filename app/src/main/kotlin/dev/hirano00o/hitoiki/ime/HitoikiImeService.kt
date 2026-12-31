@@ -278,6 +278,7 @@ class HitoikiImeService : InputMethodService() {
         recordEmoji = learning && !secretField
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
+        engine?.reloadUserDictionaryIfChanged()
         corrector?.updateTimeout(settings.correctionTimeoutMs)
         controller?.let {
             it.config = it.config.copy(

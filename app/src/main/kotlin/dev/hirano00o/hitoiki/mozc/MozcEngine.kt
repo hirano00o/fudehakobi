@@ -23,7 +23,7 @@ import java.io.File
 import org.mozc.android.inputmethod.japanese.protobuf.ProtoCommands.Context as MozcContext
 
 /** 本家 Mozc（無改造の libmozc.so）を呼ぶ。1 スレッドから使う。 */
-class MozcEngine private constructor() : ConversionEngine {
+class MozcEngine private constructor(private val userDictionary: File) : ConversionEngine {
     private var sessionId = 0L
 
     /** 入力を始める位置の直前にある文字列。語のつながりの評価に使われる。 */
@@ -80,6 +80,18 @@ class MozcEngine private constructor() : ConversionEngine {
     /** 学習内容をファイルへ書き出す。 */
     fun sync() {
         eval(Input.newBuilder().setType(Input.CommandType.SYNC_DATA))
+    }
+
+    /**
+     * 設定画面が利用者の辞書のファイルを書き換えていたら、Mozc に読み直させる。
+     * 読み直しは、学習内容もファイルから読む。まだ書き出していない学習を失わないように、先に書き出す。
+     */
+    fun reloadUserDictionaryIfChanged() {
+        val modified = userDictionary.lastModified()
+        if (modified == userDictionaryModified) return
+        userDictionaryModified = modified
+        sync()
+        eval(Input.newBuilder().setType(Input.CommandType.RELOAD))
     }
 
     fun clearHistory() {
@@ -180,7 +192,14 @@ class MozcEngine private constructor() : ConversionEngine {
     companion object {
         private const val TAG = "MozcEngine"
         private const val DATA = "mozc.data"
+        private const val PROFILE = "mozc"
         private var loaded = false
+
+        /** Mozc が最後に読んだときの、利用者の辞書のファイルの更新時刻。ファイルがなければ 0。 */
+        private var userDictionaryModified = 0L
+
+        /** 利用者の辞書のファイル。Mozc は、設定の置き場所にあるこの名前のファイルを読む。 */
+        fun userDictionaryFile(context: Context) = File(File(context.noBackupFilesDir, PROFILE), "user_dictionary.db")
 
         /** ネイティブライブラリか辞書がなければ null。 */
         fun create(context: Context): MozcEngine? {
@@ -190,7 +209,9 @@ class MozcEngine private constructor() : ConversionEngine {
                     Log.e(TAG, "$DATA が同梱されていない。scripts/build_mozc.sh を実行してビルドし直す")
                     return null
                 }
-                val profile = File(context.noBackupFilesDir, "mozc").apply { mkdirs() }
+                val profile = File(context.noBackupFilesDir, PROFILE).apply { mkdirs() }
+                // Mozc は起動のときに辞書を読む。その前の時刻を覚えておけば、読み直しを取りこぼさない。
+                userDictionaryModified = userDictionaryFile(context).lastModified()
                 loaded = try {
                     MozcJni.initialize() && MozcJni.onPostLoad(profile.path, data.path)
                 } catch (e: UnsatisfiedLinkError) {
@@ -199,7 +220,7 @@ class MozcEngine private constructor() : ConversionEngine {
                 }
                 if (!loaded) return null
             }
-            return MozcEngine().apply { applyConfig() }
+            return MozcEngine(userDictionaryFile(context)).apply { applyConfig() }
         }
 
         private val SPECIAL_KEYS = mapOf(
