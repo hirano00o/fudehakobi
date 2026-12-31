@@ -15,7 +15,7 @@ Android 向けの日本語 IME。最初に `docs/status.md`（何が未確認か
 ## コマンド
 
 ```bash
-scripts/fetch_deps.sh                      # 依存物の取得（SKIP_MODEL=1 でモデルを省く）
+scripts/fetch_deps.sh                      # 依存物の取得（SKIP_MODEL=1 でモデルを、SKIP_DICTIONARY=1 で辞書に足す語を省く）
 scripts/build_mozc.sh                      # libmozc.so と mozc.data（辞書に語を足す scripts/add_dictionary_words.py を中で呼ぶ）
 ./gradlew :core:test                       # 状態機械のテスト
 ./gradlew :app:assembleDebug

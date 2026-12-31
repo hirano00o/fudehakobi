@@ -49,11 +49,14 @@ for f in commands config candidate_window engine_builder; do
   cp "third_party/mozc/src/protocol/$f.proto" app/src/main/proto/protocol/
 done
 
-for entry in "${UT_DICTIONARIES[@]}"; do
-  read -r name commit hash <<<"$entry"
-  file=mozcdic-ut-$name.txt.bz2
-  fetch_file "https://raw.githubusercontent.com/utuhiro78/mozcdic-ut-$name/$commit/$file" "$hash" "third_party/ut/$file"
-done
+# 辞書に足す語は Mozc のビルドでだけ使う。
+if [[ "${SKIP_DICTIONARY:-}" != 1 ]]; then
+  for entry in "${UT_DICTIONARIES[@]}"; do
+    read -r name commit hash <<<"$entry"
+    file=mozcdic-ut-$name.txt.bz2
+    fetch_file "https://raw.githubusercontent.com/utuhiro78/mozcdic-ut-$name/$commit/$file" "$hash" "third_party/ut/$file"
+  done
+fi
 
 [[ "${SKIP_MODEL:-}" == 1 ]] || fetch_file "$MODEL_URL" "$MODEL_SHA256" "$MODEL"
 echo "完了"

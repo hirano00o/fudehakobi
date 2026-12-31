@@ -38,6 +38,21 @@ class AddDictionaryWordsTest(unittest.TestCase):
         source = ["あ\t0\t0\t8000\n", "\t0\t0\t8000\t亜井\n", "あ\t0\t0\tx\t亜井\n", "あ\t0\t0\t-1\t亜井\n", "あ\t0\t0\t8000\t亜井\t余分\n"]
         self.assertEqual([], added_lines(BASE, source, "1851"))
 
+    def test_読みがひらがなと長音でない行は捨てる(self):
+        source = ["亜井\t0\t0\t8000\t亜井\n", "あ い\t0\t0\t8000\t亜井\n", "あ\x0bい\t0\t0\t8000\t亜井\n", "アイ\t0\t0\t8000\t亜井\n"]
+        self.assertEqual([], added_lines(BASE, source, "1851"))
+        self.assertEqual(["ふりー\t1851\t1851\t9400\tフリー素材\n"], added_lines(BASE, ["ふりー\t0\t0\t8000\tフリー素材\n"], "1851"))
+
+    def test_表記に制御の字や空白の類がある行は捨てる(self):
+        source = ["あ\t0\t0\t8000\t亜\u2028井\n", "あ\t0\t0\t8000\t亜\u00a0\n", "あ\t0\t0\t8000\t 亜井\n", "あ\t0\t0\t8000\t亜\u200b井\n", "あ\t0\t0\t8000\t亜\x0b井\n"]
+        self.assertEqual([], added_lines(BASE, source, "1851"))
+        # 語の途中のふつうの空白は残す（NFKC で空白になる字も同じ扱い）。
+        source = ["あ\t0\t0\t8000\tA B\n", "い\t0\t0\t8000\tC\u00a0D\n"]
+        self.assertEqual(["あ\t1851\t1851\t9400\tA B\n", "い\t1851\t1851\t9400\tC D\n"], added_lines(BASE, source, "1851"))
+
+    def test_コストがASCIIの数字でない行は捨てる(self):
+        self.assertEqual([], added_lines(BASE, ["あ\t0\t0\t²\t亜井\n", "あ\t0\t0\t８０００\t亜井\n"], "1851"))
+
     def test_コストは上限を超えない(self):
         self.assertEqual(9000, added_cost(0))
         self.assertEqual(32767, added_cost(10**9))

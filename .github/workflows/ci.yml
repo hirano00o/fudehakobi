@@ -157,7 +157,7 @@ jobs:
           path: app/src/main/assets/*.gguf
           key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
       - name: 依存物の取得
-        run: scripts/fetch_deps.sh
+        run: SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       - name: ビルド
         run: |
           sudo apt-get update
@@ -194,7 +194,7 @@ jobs:
           java-version: 17
           cache: gradle
       - name: 依存物の取得（モデルと Mozc の成果物は除く）
-        run: SKIP_MODEL=1 scripts/fetch_deps.sh
+        run: SKIP_MODEL=1 SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       # libmozc.so とモデルは入らない。Kotlin と JNI がビルドできることだけを確かめる。
       - name: ビルドと Android lint
         run: ./gradlew :app:assembleDebug :app:lintDebug

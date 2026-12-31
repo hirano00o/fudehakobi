@@ -8,6 +8,7 @@ keystore.properties
 *.keystore
 .idea/
 .DS_Store
+__pycache__/
 
 # scripts/ が取得・生成するもの
 /third_party/
