@@ -1,6 +1,8 @@
 # 第三者のソフトウェアとモデル
 
-このリポジトリには含めず、`scripts/` か Gradle で取得する。APK には同梱される。配布の前に、各ライセンスの原文を確認すること。
+このリポジトリ自体のライセンスは Apache License 2.0（[LICENSE](LICENSE)）。以下は、それとは別の条件が適用されるもの。
+
+Gradle Wrapper（`gradlew`、`gradlew.bat`、`gradle/wrapper/`。Apache License 2.0）だけは、このリポジトリに含めている。ほかは含めず、`scripts/` か Gradle で取得する。APK には同梱される。配布の前に、各ライセンスの原文を確認すること。
 
 | 名前 | 用途 | ライセンス |
 | --- | --- | --- |
