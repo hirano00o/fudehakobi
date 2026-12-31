@@ -131,6 +131,21 @@ class UserDictionaryTextTest {
         assertEquals("亜".repeat(100), UserWord.of("あ", "亜".repeat(100))?.word)
     }
 
+    @Test fun 読みと単語と品詞が同じ語は足さない() {
+        val existing = listOf(word("あ", "亜"), word("い", "井"))
+        val added = listOf(
+            word("あ", "亜", comment = "コメントだけ違う"),
+            word("あ", "亜", UserWordPos.PERSONAL_NAME),
+            word("う", "宇"),
+            word("う", "宇"),
+        )
+
+        assertEquals(
+            existing + listOf(word("あ", "亜", UserWordPos.PERSONAL_NAME), word("う", "宇")),
+            UserWord.merge(existing, added),
+        )
+    }
+
     @Test fun 品詞の番号と名前はMozcの定義と同じ() {
         assertEquals((0..44).toList(), UserWordPos.entries.map { it.number })
         assertEquals(UserWordPos.entries.size, UserWordPos.entries.map { it.label }.toSet().size)
