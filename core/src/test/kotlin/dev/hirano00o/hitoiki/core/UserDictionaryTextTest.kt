@@ -153,4 +153,27 @@ class UserDictionaryTextTest {
         assertEquals(UserWordPos.SUPPRESSION_WORD, UserWordPos.ofLabel("抑制単語"))
         assertNull(UserWordPos.ofLabel("なぞの品詞"))
     }
+
+    @Test fun 語が上限を超えたら途中でやめる() {
+        fun lines(count: Int) = (1..count).joinToString("") { "a$it\t語\t名詞\n" }
+
+        val full = UserDictionaryText.parse(lines(UserDictionaryText.MAX_WORDS))
+        assertEquals(UserDictionaryText.MAX_WORDS, full.words.size)
+        assertEquals(false, full.tooMany)
+
+        val over = UserDictionaryText.parse(lines(UserDictionaryText.MAX_WORDS + 2) + "列が足りない\n")
+        assertEquals(UserDictionaryText.MAX_WORDS, over.words.size)
+        assertEquals(true, over.tooMany)
+        // 途中でやめたので、後ろの行は数えていない。
+        assertEquals(0, over.skipped)
+    }
+
+    @Test fun 同じ語の繰り返しは上限に数えない() {
+        val text = "あ\t亜\t名詞\n".repeat(UserDictionaryText.MAX_WORDS + 1)
+
+        val result = UserDictionaryText.parse(text)
+
+        assertEquals(1, result.words.size)
+        assertEquals(false, result.tooMany)
+    }
 }
