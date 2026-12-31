@@ -2,6 +2,9 @@ package dev.hirano00o.hitoiki.settings
 
 import android.content.Context
 import android.content.SharedPreferences
+import dev.hirano00o.hitoiki.core.FeedbackStore
+import dev.hirano00o.hitoiki.ime.EmojiPanel
+import java.io.File
 
 class Settings(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -35,7 +38,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putInt("live_delay_ms", v.coerceIn(0, 2000)).apply()
 
     /**
-     * 学習内容を消すよう頼まれたが、まだ消していない。IME が動いていないときに頼まれても、
+     * 学習内容を消すよう頼まれたが、Mozc の分をまだ消していない。IME が動いていないときに頼まれても、
      * 次に動いたときに消せるように、保存しておく。
      */
     var clearLearningPending: Boolean by bool("clear_learning_pending", false)
@@ -62,5 +65,11 @@ class Settings(context: Context) {
          */
         @Volatile
         var clearLearningNow: (() -> Unit)? = null
+
+        /** ファイルに保存した学習内容（AI 補正の採否、最近使った絵文字）を消す。Mozc の分は、IME でしか消せない。 */
+        fun clearStoredLearning(context: Context) {
+            FeedbackStore(File(context.noBackupFilesDir, FEEDBACK_FILE)).clear()
+            EmojiPanel.clearRecent(context)
+        }
     }
 }

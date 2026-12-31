@@ -109,14 +109,16 @@ class HitoikiImeService : InputMethodService() {
 
     /**
      * 設定画面で頼まれていたら、学習内容（Mozc の変換履歴、AI 補正の採否、最近使った絵文字）を消す。
-     * 変換の途中なら、取り消してから消す。
+     * 変換の途中なら、画面の文字は残して、変換をやめてから消す。
      */
     private fun clearLearningIfPending() {
         if (!settings.clearLearningPending) return
-        controller?.reset()
+        controller?.let(::dropComposition)
+        // 変換履歴と、予測の学習。Mozc の側で、書き換えの学習（Rewriter）と予測の履歴（Predictor）を消す。
         engine?.clearHistory()
-        (feedback ?: FeedbackStore(File(noBackupFilesDir, Settings.FEEDBACK_FILE))).clear()
-        EmojiPanel.clearRecent(this)
+        // 読み込んである採否を消す。ファイルと最近使った絵文字は、IME が動いていなくても消せるので、設定の側で消す。
+        feedback?.clear()
+        Settings.clearStoredLearning(this)
         if (emojiPanelLazy.isInitialized()) emojiPanel.reset()
         settings.clearLearningPending = false
     }

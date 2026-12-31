@@ -85,9 +85,13 @@ class SettingsActivity : Activity() {
                     .setMessage("変換履歴、AI 補正の採否、最近使った絵文字を消します。元に戻せません。")
                     .setPositiveButton("消す") { _, _ ->
                         settings.clearLearningPending = true
-                        Settings.clearLearningNow?.invoke()
-                        cleared.text =
-                            if (settings.clearLearningPending) "次にひといきで入力するときに、学習内容を消します。" else "学習内容を消しました。"
+                        // IME が動いていなければ、ここで消せるものだけ消す。変換履歴は、次に IME が動いたときに消える。
+                        Settings.clearLearningNow?.invoke() ?: Settings.clearStoredLearning(this)
+                        cleared.text = if (settings.clearLearningPending) {
+                            "AI 補正の採否と最近使った絵文字を消しました。変換履歴は、次にひといきで入力するときに消します。"
+                        } else {
+                            "学習内容を消しました。"
+                        }
                     }
                     .setNegativeButton("やめる", null)
                     .show()
