@@ -5,7 +5,7 @@
 CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 
 - `core` の単体テストと、実際の Mozc 2.28 をつないだ状態遷移のテスト
-- `native/ai` の変換、取り消し、時間切れ（`corrector_test`）。モデルは **nagamochi v1 Stage 2（Q5_K_M、RWKV-7）**、スレッド数は CPU 数と同じ 2。期待値「精度が高い」は zenz-v3.2-small と同じだった
+- `native/ai` の変換、取り消し、時間切れ（`corrector_test`）。モデルは **nagamochi v1 Stage 2（Q5_K_M、RWKV-7）**、スレッド数は、アプリと同じ 1 と、CPU 数と同じ 2。期待値「精度が高い」は zenz-v3.2-small と同じだった
   - 変換例: 「駅前からバス」の後の「ニノリマス」は「に乗ります」、「この記事は来月の雑誌」の後では「に載ります」
   - 参考: この CI の環境で、読み 10 文字前後の p50 は 60〜130 ms（実行ごとに揺れる）。端末の速度の目安にはならない
 - 変換制御・Mozc 2.28・nagamochi をつないだ通しの動作（`NagamochiIntegrationTest`）。「この記事は来月の雑誌」の後の「にのります」が、Mozc の「に乗ります」から「に載ります」に変わり、Enter でそれが確定する。「駅前からバス」の後では補正が出ない

@@ -59,7 +59,7 @@ class SettingsActivity : Activity() {
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         slider(
             column,
-            "AI 補正を待つ時間（長い文ほど時間がかかる。超えたら補正を出さない）",
+            "AI 補正を待つ時間（長い文ほど時間がかかる。超えたら補正を出さない。短くしすぎると、短い文でも出なくなる）",
             Settings.CORRECTION_TIMEOUT_MIN_MS,
             Settings.CORRECTION_TIMEOUT_MAX_MS,
             settings.correctionTimeoutMs,

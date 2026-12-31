@@ -42,7 +42,7 @@ class LocalCorrector(
 
     /** 時間切れは読み込むときに決まるので、変わったら読み込み直す。 */
     fun updateTimeout(timeoutMs: Int) {
-        if (timeoutMs == this.timeoutMs) return
+        if (timeoutMs == this.timeoutMs || executor.isShutdown) return
         this.timeoutMs = timeoutMs
         cancel()
         executor.execute {
@@ -64,6 +64,8 @@ class LocalCorrector(
     }
 
     override fun request(request: CorrectionRequest) {
+        // close の後は、何もしない。
+        if (executor.isShutdown) return
         latest = request.id
         executor.execute {
             val engine = native
