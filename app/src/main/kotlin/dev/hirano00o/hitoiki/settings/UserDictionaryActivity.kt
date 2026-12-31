@@ -56,12 +56,17 @@ class UserDictionaryActivity : Activity() {
             adapter = listed
             setOnItemClickListener { _, _, position, _ -> confirmDelete(words[position]) }
         }
+        val deleteAll = Button(this).apply {
+            text = "登録した語をすべて消す"
+            setOnClickListener { confirmDeleteAll() }
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad, pad, pad)
             listOf(reading, word, pos, register, message).forEach(::addView)
             addView(TextView(context).apply { text = "登録した語（押すと消せます）" })
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(deleteAll)
         }
         // 余白を付けた枠を挟む。システムのバーを避ける処理が、中身の余白を上書きしないようにする。
         val fill = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT)
@@ -71,8 +76,7 @@ class UserDictionaryActivity : Activity() {
             show(store.load())
         } catch (_: IOException) {
             // 読めないまま保存すると、いまある語を失う。
-            register.isEnabled = false
-            list.isEnabled = false
+            listOf(register, list, deleteAll).forEach { it.isEnabled = false }
             message.text = "辞書を読めませんでした。登録と削除はできません。"
         }
     }
@@ -96,6 +100,18 @@ class UserDictionaryActivity : Activity() {
         AlertDialog.Builder(this)
             .setMessage("「${describe(target)}」を消しますか。")
             .setPositiveButton("消す") { _, _ -> save(words - target, "消しました。") }
+            .setNegativeButton("やめる", null)
+            .show()
+    }
+
+    private fun confirmDeleteAll() {
+        if (words.isEmpty()) {
+            message.text = "登録した語はありません。"
+            return
+        }
+        AlertDialog.Builder(this)
+            .setMessage("登録した語を ${words.size} 個すべて消しますか。元には戻せません。")
+            .setPositiveButton("すべて消す") { _, _ -> save(emptyList(), "すべて消しました。") }
             .setNegativeButton("やめる", null)
             .show()
     }
