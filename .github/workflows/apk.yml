@@ -133,11 +133,12 @@ jobs:
           [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]] || { echo "この Environment にシークレットがない" >&2; exit 1; }
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
           keystore=$RUNNER_TEMP/fudehakobi-release.p12
+          # 署名に失敗しても、鍵のファイルを残さない。
+          trap 'rm -f "$keystore"' EXIT
           (umask 077 && base64 -d <<<"$KEYSTORE_BASE64" >"$keystore")
           # パスワードは、コマンドの引数ではなく環境変数で渡す。
           "$apksigner" sign --ks "$keystore" --ks-type pkcs12 --ks-key-alias fudehakobi \
             --ks-pass env:KEYSTORE_PASSWORD --out "$APK" "$RUNNER_TEMP"/unsigned/*.apk
-          rm -f "$keystore"
       - name: APK が固定の鍵で署名されていること
         run: scripts/check_apk_signature.sh "$APK"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

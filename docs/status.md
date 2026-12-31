@@ -168,6 +168,12 @@ Pixel 9 Pro（CPU 8 個）、nagamochi v1 Stage 2（Q5_K_M）、例文 5 つを 
 - THIRD_PARTY.md の内容をアプリ内に表示する
 - 配布の前に、同梱物のライセンスの条件を原文で確かめる（法的な判断はまだしていない）: BSD と MIT の著作権表示を配布物に含めること、CC BY-SA 4.0（トークナイザー）の作者の表示と及ぶ範囲、依存物に NOTICE があるか、Mozc の辞書データの個別の条件
 - フリック入力
+- 署名の鍵を守る GitHub 側の設定（利用者が行う。こちらからは設定を読めないので、できているかは未確認）。順番も守る
+  1. Environment `release` を作り、使えるブランチを `main` に限る。これがないと、ブランチ側のワークフローが `environment: release` と書くだけで、承認なしに鍵を使える
+  2. Environment `release-manual` を作り、承認を必須にする
+  3. 上の保護を設定してから、両方に `RELEASE_KEYSTORE_BASE64` と `RELEASE_KEYSTORE_PASSWORD` を置く
+  4. リポジトリのシークレットに同じ鍵を置いていたら、消す（どのブランチのワークフローからも読めるため）
+- 手動の実行を承認する前に見ること。手動の実行では、そのブランチの `.github/workflows/apk.yml` が使われるので、承認が最後の守りになる。承認の前に、`apk.yml` と `scripts/check_apk_signature.sh` の main との差分を見る
 - 古いシークレットの削除。リポジトリのシークレットの `DEBUG_KEYSTORE_BASE64`、`DEBUG_KEYSTORE_PASSWORD` は使わなくなった。`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD` をリポジトリのシークレットに置いた場合も、Environment に移して消す
 - 署名の鍵の保管。公開用の鍵（別名 `fudehakobi`）をなくすと、同じアプリとしての更新を配れなくなる。GitHub のシークレットからは読み出せないので、キーストアとパスワードを別の場所にも保管する
 - Google Play への提出の形。APK ではなく AAB（`:app:bundleRelease`）が要る。Play アプリ署名で、GitHub で配る APK と同じ鍵を使うか、Google が作る鍵を使うかを決める（鍵が違うと、GitHub 版と Play 版を入れ替えるときにアンインストールが要る）。いずれも未着手
