@@ -32,7 +32,6 @@ import dev.hirano00o.hitoiki.core.Timer
 import dev.hirano00o.hitoiki.core.ViewState
 import dev.hirano00o.hitoiki.mozc.MozcEngine
 import dev.hirano00o.hitoiki.settings.Settings
-import java.io.File
 
 /** 物理キーボード用の IME。変換の状態は [LiveConversionController] が持ち、ここは Android との橋渡しだけをする。 */
 class HitoikiImeService : InputMethodService() {
