@@ -62,7 +62,7 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
         val converting = index >= 0
         key.char?.let {
             val commit = if (converting) commit() else ""
-            reading += it
+            reading += typed(it)
             return out(commit)
         }
         when (key.special) {
@@ -105,6 +105,13 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
         learned += reading to text
     }
 
+    /** Mozc のローマ字入力と同じく、区切りの記号を全角にする。数字の直後の「.」「,」は句読点にしない。 */
+    private fun typed(c: Char): Char = when {
+        reading.lastOrNull()?.isDigit() == true && c == '.' -> '．'
+        reading.lastOrNull()?.isDigit() == true && c == ',' -> '，'
+        else -> MARKS[c] ?: c
+    }
+
     private fun candidates() = dictionary[reading] ?: listOf(reading)
 
     private fun commit(): String {
@@ -125,4 +132,8 @@ class FakeEngine(private val dictionary: Map<String, List<String>>) : Conversion
         cursor = if (index >= 0) candidates()[index].length else reading.length,
         alphanumeric = alphanumeric,
     )
+
+    private companion object {
+        val MARKS = mapOf(',' to '、', '.' to '。', '!' to '！', '?' to '？')
+    }
 }

@@ -11,6 +11,12 @@ class Settings(context: Context) {
     var learning: Boolean by bool("learning", true)
     var fullWidthSpace: Boolean by bool("full_width_space", true)
 
+    /** 「、」「。」を打ったら、そこまでを確定する。オフなら読みに入れたまま、続きと一緒に変換し直す。 */
+    var commitOnPunctuation: Boolean by bool("commit_on_punctuation", true)
+
+    /** 「！」「？」を打ったら、そこまでを確定する。 */
+    var commitOnExclamation: Boolean by bool("commit_on_exclamation", true)
+
     /** 候補一覧を、入力中の文字の近くに出す。オフなら画面の最下部に出す。 */
     var floatingCandidates: Boolean by bool("floating_candidates", true)
 

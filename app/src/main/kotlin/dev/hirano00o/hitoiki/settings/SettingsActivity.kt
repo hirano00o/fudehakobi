@@ -56,6 +56,14 @@ class SettingsActivity : Activity() {
 
         column.addView(toggle("ライブ変換", settings.liveConversion) { settings.liveConversion = it })
         slider(column, "変換までの待ち時間", 0, 1000, settings.liveDelayMs) { settings.liveDelayMs = it }
+        column.addView(
+            toggle("「、」「。」でそこまでを確定する（変換の前に打ったときは、次の文字で確定。オフなら、続きと一緒に変換し直す）", settings.commitOnPunctuation) {
+                settings.commitOnPunctuation = it
+            },
+        )
+        column.addView(
+            toggle("「！」「？」でそこまでを確定する", settings.commitOnExclamation) { settings.commitOnExclamation = it },
+        )
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         slider(
             column,

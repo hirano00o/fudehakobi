@@ -11,6 +11,7 @@ class LiveConversionControllerTest {
         mapOf(
             "にのります" to listOf("に乗ります", "に載ります"),
             "にのりますね" to listOf("に乗りますね"),
+            "にのります。" to listOf("に乗ります。"),
         ),
     )
     private val corrector = FakeCorrector()
@@ -210,5 +211,163 @@ class LiveConversionControllerTest {
         answer("に載ります")
         assertFalse(c.view.corrected)
         assertNull(updates.lastOrNull { it.corrected && it.text != "に載ります" })
+    }
+
+    @Test fun 変換の表示中に句読点を打つと表示と句読点を確定する() {
+        type("にのります"); timer.fire()
+        val r = type(".")
+        assertEquals("に乗ります。", r.commit)
+        assertTrue(r.consumed)
+        assertEquals(Phase.IDLE, r.view.phase)
+        assertEquals(listOf("に乗ります", "。"), engine.commits)
+        assertFalse(timer.pending)
+
+        type("にのります"); timer.fire()
+        assertEquals("に乗ります、", type(",").commit)
+    }
+
+    @Test fun 補正の表示中に句読点を打つと補正を確定するが採否は記録しない() {
+        type("にのります"); timer.fire(); answer("に載ります")
+        val r = type(".")
+        assertEquals("に載ります。", r.commit)
+        assertEquals(Phase.IDLE, r.view.phase)
+        // 補正は自分で確定し、句点だけを Mozc に確定させる。
+        assertEquals(listOf("。"), engine.commits)
+        // 句読点は文を続けるために打つ。補正を見て選んだとは限らないので、採用とも却下とも数えず、履歴にも加えない。
+        assertEquals(FeedbackStore.Counts(), feedback.counts(key))
+        assertTrue(engine.learned.isEmpty())
+        // 直後の Backspace（句点を消す）でも、記録は変わらない。
+        assertFalse(press(SpecialKey.BACKSPACE).consumed)
+        assertEquals(FeedbackStore.Counts(), feedback.counts(key))
+    }
+
+    @Test fun 句読点で終わる読みの補正の表示中に続きを打つと補正を確定するが採否は記録しない() {
+        type("にのります."); timer.fire(); answer("に載ります。")
+        assertTrue(c.view.corrected)
+        val r = type("ね")
+        assertEquals("に載ります。", r.commit)
+        assertEquals("ね", r.view.text)
+        assertTrue(engine.learned.isEmpty())
+        assertEquals(
+            FeedbackStore.Counts(),
+            feedback.counts(FeedbackStore.Key("にのります。", "に乗ります。", "に載ります。")),
+        )
+    }
+
+    @Test fun ESCでかなに戻した後は句読点の続きを打っても確定しない() {
+        type("にのります."); timer.fire(); press(SpecialKey.ESCAPE)
+        val r = type("ね")
+        assertEquals("", r.commit)
+        assertEquals("にのります。ね", r.view.text)
+    }
+
+    @Test fun 英数の入力の間は句読点の続きを打っても確定しない() {
+        engine.alphanumeric = true
+        val r = type("にのります.ね")
+        assertEquals("", r.commit)
+        assertEquals("にのります。ね", r.view.text)
+    }
+
+    @Test fun 変換の前に打った句読点は読みに入り次の文字で確定する() {
+        val typed = type("にのります.")
+        assertEquals("", typed.commit)
+        assertEquals("にのります。", typed.view.text)
+        timer.fire()
+        // 句点まで打ってから止まっても、AI 補正を頼む。
+        assertEquals("にのります。", corrector.requests.single().reading)
+        assertEquals("に乗ります。", c.view.text)
+
+        val next = type("ね")
+        assertEquals("に乗ります。", next.commit)
+        assertEquals("ね", next.view.text)
+        assertEquals(Phase.COMPOSING, next.view.phase)
+    }
+
+    @Test fun 句読点の後を待たずに打っても句読点までを変換して確定する() {
+        val r = type("にのります.ね")
+        assertEquals("に乗ります。", r.commit)
+        assertEquals("ね", r.view.text)
+        assertTrue(corrector.requests.isEmpty())
+    }
+
+    @Test fun 句読点の後の変換の表示中に句読点を打つと両方を確定する() {
+        type("にのります."); timer.fire()
+        val r = type(".")
+        assertEquals("に乗ります。。", r.commit)
+        assertEquals(Phase.IDLE, r.view.phase)
+    }
+
+    @Test fun 句読点だけを打つとすぐに確定する() {
+        val r = type(".")
+        assertEquals("。", r.commit)
+        assertTrue(r.consumed)
+        assertEquals(Phase.IDLE, r.view.phase)
+        assertFalse(timer.pending)
+    }
+
+    @Test fun 候補を選んでいる間に句読点を打つと選んだ候補と句読点を確定する() {
+        type("にのります"); timer.fire(); press(SpecialKey.SPACE)
+        assertEquals(Phase.SELECTING, c.view.phase)
+        val r = type(".")
+        assertEquals("に載ります。", r.commit)
+        assertEquals(Phase.IDLE, r.view.phase)
+    }
+
+    @Test fun 数字の後の点では確定しない() {
+        type("12"); timer.fire()
+        assertEquals(Phase.LIVE, c.view.phase)
+        val r = type(".")
+        assertEquals("", r.commit)
+        assertEquals("12．", r.view.text)
+        val next = type("5")
+        assertEquals("", next.commit)
+        assertEquals("12．5", next.view.text)
+        assertTrue(engine.commits.isEmpty())
+    }
+
+    @Test fun 数字の後の感嘆符では確定する() {
+        type("12"); timer.fire()
+        assertEquals("12！", type("!").commit)
+    }
+
+    @Test fun 句読点で確定しない設定では読みに入れて続ける() {
+        c.config = c.config.copy(commitOnPunctuation = false)
+        type("にのります"); timer.fire()
+        assertEquals("", type(".").commit)
+        assertEquals("にのります。", c.view.text)
+        assertEquals("", type("ね").commit)
+        assertEquals("にのります。ね", c.view.text)
+        c.reset()
+        // 句読点だけを打ったときも、確定しない。
+        assertEquals("", type(",").commit)
+        assertEquals("、", c.view.text)
+        c.reset()
+        // 感嘆符と疑問符の設定は、句読点の設定とは別に効く。
+        type("にのります"); timer.fire()
+        assertEquals("に乗ります！", type("!").commit)
+    }
+
+    @Test fun 感嘆符と疑問符で確定するかは句読点とは別に決める() {
+        type("にのります"); timer.fire()
+        assertEquals("に乗ります！", type("!").commit)
+        type("にのります"); timer.fire()
+        assertEquals("に乗ります？", type("?").commit)
+
+        c.config = c.config.copy(commitOnExclamation = false)
+        type("にのります"); timer.fire()
+        assertEquals("", type("?").commit)
+        assertEquals("", type("ね").commit)
+        assertEquals("にのります？ね", c.view.text)
+        c.reset()
+        type("にのります"); timer.fire()
+        assertEquals("に乗ります。", type(".").commit)
+    }
+
+    @Test fun ライブ変換を切っているときは句読点の後を打っても確定しない() {
+        c.config = c.config.copy(liveConversion = false)
+        val r = type("にのります.ね")
+        assertEquals("", r.commit)
+        assertEquals("にのります。ね", r.view.text)
+        assertTrue(engine.commits.isEmpty())
     }
 }

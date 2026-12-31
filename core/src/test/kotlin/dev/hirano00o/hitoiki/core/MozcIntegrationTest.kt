@@ -110,6 +110,38 @@ class MozcIntegrationTest {
         assertEquals("きょうはかんじ", c.view.text)
     }
 
+    @Test fun 変換の表示中に句読点を打つと表示と句読点を確定する() {
+        type("kyouhaiitenkidesu"); timer.fire()
+        assertEquals("今日はいい天気です。", type(".").commit)
+        assertEquals(Phase.IDLE, c.view.phase)
+        type("soudesu"); timer.fire()
+        assertEquals("そうです？", type("?").commit)
+        assertEquals(Phase.IDLE, c.view.phase)
+    }
+
+    @Test fun 句読点まで打ってから止まると次の文字で句読点までを確定する() {
+        type("kyouhaiitenkidesu."); timer.fire()
+        assertEquals("今日はいい天気です。", c.view.text)
+        val r = type("a")
+        assertEquals("今日はいい天気です。", r.commit)
+        assertEquals("あ", r.view.text)
+    }
+
+    @Test fun 句読点だけを打つとすぐに確定する() {
+        assertEquals("、", type(",").commit)
+        assertEquals(Phase.IDLE, c.view.phase)
+    }
+
+    @Test fun 数字の途中の点とカンマでは確定しない() {
+        type("12"); timer.fire()
+        assertEquals("", type(".5").commit)
+        assertEquals("１２．５", c.view.segments.joinToString("") { it.reading })
+        press(SpecialKey.ESCAPE); press(SpecialKey.ESCAPE)
+        type("10"); timer.fire()
+        assertEquals("", type(",000").commit)
+        assertEquals("１０，０００", c.view.segments.joinToString("") { it.reading })
+    }
+
     @Test fun BackspaceとESCで読みに戻る() {
         type("kyouha"); timer.fire()
         assertEquals("きょう", press(SpecialKey.BACKSPACE).view.text)
