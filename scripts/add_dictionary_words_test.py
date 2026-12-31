@@ -5,7 +5,7 @@ import unittest
 
 from add_dictionary_words import added_cost, added_lines, noun_id
 
-BASE = ["かーてん\t1851\t1851\t6115\tカーテン\n", "あい\t1851\t1851\t5000\t愛\n"]
+BASE = ["せいせい\t1851\t1851\t6115\t生成\n", "あい\t1851\t1851\t5000\t愛\n", "えーあい\t1851\t1851\t5000\tAI\n"]
 
 
 class AddDictionaryWordsTest(unittest.TestCase):
@@ -20,7 +20,8 @@ class AddDictionaryWordsTest(unittest.TestCase):
         self.assertEqual(["せいせいえーあい\t1851\t1851\t9449\t生成AI\n"], lines)
 
     def test_もとの辞書にある読みと表記の組は足さない(self):
-        source = ["かーてん\t0000\t0000\t8000\tカーテン\n", "かーてん\t0000\t0000\t8000\tｶｰﾃﾝ\n", "あい\t0000\t0000\t8000\t藍井\n"]
+        # 全角の英字は、半角にそろえてから比べる。
+        source = ["せいせい\t0000\t0000\t8000\t生成\n", "えーあい\t0000\t0000\t8000\tＡＩ\n", "あい\t0000\t0000\t8000\t藍井\n"]
         self.assertEqual(["あい\t1851\t1851\t9400\t藍井\n"], added_lines(BASE, source, "1851"))
 
     def test_同じ語はコストの小さいほうを残し読みと表記の順に並べる(self):
