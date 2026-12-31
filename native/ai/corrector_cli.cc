@@ -15,19 +15,19 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "usage: %s model.gguf [threads]\n", argv[0]);
     return 2;
   }
-  hitoiki::CorrectorOptions options;
+  fudehakobi::CorrectorOptions options;
   options.threads = argc > 2 ? std::atoi(argv[2]) : 2;
   if (options.threads < 1) return 2;
   // 速度は ai_bench で測る。ここでは遅い環境でも結果が出るようにする。
   options.timeout = std::chrono::seconds(30);
 
-  auto corrector = hitoiki::Corrector::Load(argv[1], options);
+  auto corrector = fudehakobi::Corrector::Load(argv[1], options);
   if (corrector == nullptr) {
     std::fprintf(stderr, "モデルを読み込めない: %s\n", argv[1]);
     return 1;
   }
   for (std::string line; std::getline(std::cin, line);) {
-    const auto [reading, context] = hitoiki::ParseCaseLine(line);
+    const auto [reading, context] = fudehakobi::ParseCaseLine(line);
     std::cout << corrector->Convert(reading, context).value_or("") << std::endl;
   }
   return 0;

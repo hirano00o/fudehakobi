@@ -11,14 +11,14 @@
 
 int main(int argc, char** argv) {
   if (argc < 2) return 2;
-  hitoiki::CorrectorOptions options;
+  fudehakobi::CorrectorOptions options;
   options.threads = argc > 2 ? std::atoi(argv[2]) : 2;
   if (options.threads < 1) return 2;
   options.timeout = std::chrono::seconds(30);
 
-  CHECK(hitoiki::Corrector::Load("/nonexistent.gguf", options) == nullptr);
+  CHECK(fudehakobi::Corrector::Load("/nonexistent.gguf", options) == nullptr);
 
-  auto c = hitoiki::Corrector::Load(argv[1], options);
+  auto c = fudehakobi::Corrector::Load(argv[1], options);
   CHECK(c != nullptr);
   const auto first = c->Convert("セイドガタカイ", "");
   CHECK(first.has_value());
@@ -46,7 +46,7 @@ int main(int argc, char** argv) {
 
   // 時間切れでは途中の文字列を返さない。
   options.timeout = std::chrono::milliseconds(1);
-  auto hurried = hitoiki::Corrector::Load(argv[1], options);
+  auto hurried = fudehakobi::Corrector::Load(argv[1], options);
   CHECK(!hurried->Convert("キョウハイイテンキデス", "").has_value());
 
   std::puts("OK");

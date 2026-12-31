@@ -16,7 +16,7 @@ actionlint
 bench_cases() { grep -oE '"[^"]+", *"[^"]*"' "$1"; }
 [[ -n "$(bench_cases native/ai/bench.cc || true)" ]] ||
   { echo "bench.cc から、速度を測る例文を拾えない" >&2; exit 1; }
-diff <(bench_cases native/ai/bench.cc) <(bench_cases core/src/main/kotlin/dev/hirano00o/hitoiki/core/CorrectionBenchmark.kt) ||
+diff <(bench_cases native/ai/bench.cc) <(bench_cases core/src/main/kotlin/dev/hirano00o/fudehakobi/core/CorrectionBenchmark.kt) ||
   { echo "速度を測る例文が、bench.cc と CorrectionBenchmark.kt で違う" >&2; exit 1; }
 
 scripts/check_no_permissions.sh

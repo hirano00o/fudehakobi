@@ -20,7 +20,7 @@ int main(int argc, char** argv) {
     std::fprintf(stderr, "usage: %s model.gguf [threads] [repeat]\n", argv[0]);
     return 2;
   }
-  hitoiki::CorrectorOptions options;
+  fudehakobi::CorrectorOptions options;
   options.threads = argc > 2 ? std::atoi(argv[2]) : 4;
   options.timeout = std::chrono::milliseconds(10000);
   const int repeat = argc > 3 ? std::atoi(argv[3]) : 10;
@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
   if (!isatty(STDIN_FILENO)) {
     for (std::string line; std::getline(std::cin, line);) {
       if (line.empty()) continue;
-      cases.push_back(hitoiki::ParseCaseLine(line));
+      cases.push_back(fudehakobi::ParseCaseLine(line));
     }
   }
   if (cases.empty()) {
@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
   }
 
   const auto t0 = std::chrono::steady_clock::now();
-  auto corrector = hitoiki::Corrector::Load(argv[1], options);
+  auto corrector = fudehakobi::Corrector::Load(argv[1], options);
   if (corrector == nullptr) {
     std::fprintf(stderr, "モデルを読み込めない: %s\n", argv[1]);
     return 1;
@@ -56,7 +56,7 @@ int main(int argc, char** argv) {
   for (const auto& [reading, context] : cases) {
     std::vector<double> times;
     std::string text = "(失敗)";
-    hitoiki::CorrectionStats s;
+    fudehakobi::CorrectionStats s;
     for (int i = 0; i < repeat; ++i) {
       const auto r = corrector->Convert(reading, context, &s);
       if (r.has_value()) {

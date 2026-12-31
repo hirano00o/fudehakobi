@@ -1,4 +1,4 @@
-# ひといき（hitoiki）
+# ふではこび（fudehakobi）
 
 Android 向けの日本語 IME。最初に `docs/status.md`（何が未確認か、次に何をするか）と `docs/design.md`（なぜこの構成か）を読むこと。
 
@@ -28,13 +28,13 @@ cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 ./build/ai/ai_bench app/src/main/assets/nagamochi-v1-stage2-Q5_K_M.gguf 1 10 </dev/null
 ```
 
-`MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。Mozc は root では動かないので、一般ユーザーで実行する。CI では `HITOIKI_REQUIRE_MOZC=1` を付け、飛ばされたら失敗にしている。CI は、Ubuntu が配る版（`core` ジョブ）と、アプリに入れるのと同じ固定した版（`mozc` ジョブ。`scripts/build_mozc_helper.sh` で作る）の両方で動かす。
+`MozcIntegrationTest` は `mozc_emacs_helper` がある環境（Linux）でだけ動く。macOS では飛ばされる。Mozc は root では動かないので、一般ユーザーで実行する。CI では `FUDEHAKOBI_REQUIRE_MOZC=1` を付け、飛ばされたら失敗にしている。CI は、Ubuntu が配る版（`core` ジョブ）と、アプリに入れるのと同じ固定した版（`mozc` ジョブ。`scripts/build_mozc_helper.sh` で作る）の両方で動かす。
 
-`NagamochiIntegrationTest` は、それに加えて `corrector_cli` とモデルが要る（`HITOIKI_CORRECTOR_CLI`、`HITOIKI_MODEL`）。CI の `native` ジョブが動かす。
+`NagamochiIntegrationTest` は、それに加えて `corrector_cli` とモデルが要る（`FUDEHAKOBI_CORRECTOR_CLI`、`FUDEHAKOBI_MODEL`）。CI の `native` ジョブが動かす。
 
 CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi での `corrector_test`、`:app:assembleDebug`、`app` のテスト（`:app:testDebugUnitTest`）、Android lint を行う。Actions は版のタグではなくコミットのハッシュで指定する。
 
-`libmozc.so` とモデルを入れた debug の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` などを変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。署名には、シークレットに置いた固定の鍵（別名 `hitoiki-debug`）を使う。期待する指紋は `scripts/check_apk_signature.sh` にある。キーストアをリポジトリに入れない。
+`libmozc.so` とモデルを入れた debug の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` などを変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。署名には、シークレットに置いた固定の鍵（別名 `hitoiki-debug`。名前を変える前に作った鍵で、作り直すまで別名は前のまま）を使う。期待する指紋は `scripts/check_apk_signature.sh` にある。キーストアをリポジトリに入れない。
 
 `corrector_test` の期待値「精度が高い」は zenz-v3.2-small の出力。nagamochi で違う結果になったら、モデルの読み込みやプロンプトの誤りなのか、モデルの差なのかを切り分けてから直す。
 

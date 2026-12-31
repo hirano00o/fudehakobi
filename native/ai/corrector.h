@@ -14,7 +14,7 @@ struct llama_model;
 struct llama_context;
 struct llama_batch_ext;
 
-namespace hitoiki {
+namespace fudehakobi {
 
 struct CorrectorOptions {
   int threads = 4;
@@ -64,4 +64,4 @@ class Corrector {
   std::chrono::steady_clock::time_point deadline_;
 };
 
-}  // namespace hitoiki
+}  // namespace fudehakobi

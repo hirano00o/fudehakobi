@@ -1,4 +1,4 @@
-# ひといき（hitoiki）
+# ふではこび（fudehakobi）
 
 Android 向けの日本語 IME。打つ手が止まって一息つくと変換し、ローカル AI が文脈を見て直す。物理キーボードでの入力を優先する。
 
@@ -23,7 +23,7 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-端末で「ひといき」を開き、IME を有効にして切り替える。
+端末で「ふではこび」を開き、IME を有効にして切り替える。
 
 ## 操作（US 配列、ローマ字入力）
 

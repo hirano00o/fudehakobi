@@ -64,7 +64,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends mozc-server emacs-mozc-bin
       - name: core のテスト
         env:
-          HITOIKI_REQUIRE_MOZC: 1
+          FUDEHAKOBI_REQUIRE_MOZC: 1
         # :app を構成しない（NDK の取得を避ける）。
         run: ./gradlew :core:test --configure-on-demand
 
@@ -131,11 +131,11 @@ jobs:
           fi
       - name: 変換制御のテスト（固定した版の Mozc）
         env:
-          HITOIKI_REQUIRE_MOZC: 1
+          FUDEHAKOBI_REQUIRE_MOZC: 1
           # このジョブの Mozc は、追加の語を足した辞書を持つ。足した語が変換に出ることも確かめる。
-          HITOIKI_ADDED_WORDS: 1
+          FUDEHAKOBI_ADDED_WORDS: 1
           # このジョブの Mozc は、自作の顔文字を足した辞書を持つ。足した顔文字が候補に出ることも確かめる。
-          HITOIKI_ADDED_EMOTICONS: 1
+          FUDEHAKOBI_ADDED_EMOTICONS: 1
         # :app を構成しない（NDK の取得を避ける）。
         run: ./gradlew :core:test --configure-on-demand --tests '*MozcIntegrationTest'
 
@@ -164,7 +164,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build mozc-server emacs-mozc-bin
-          cmake -S native/ai -B build/ai -G Ninja -DHITOIKI_WARNINGS_AS_ERRORS=ON
+          cmake -S native/ai -B build/ai -G Ninja -DFUDEHAKOBI_WARNINGS_AS_ERRORS=ON
           cmake --build build/ai
       # 2 CPU のランナーで、スレッド数を 3 以上にすると変換が時間切れになった（docs/status.md）。
       # アプリの値（LocalCorrector.THREADS = 1）と、CPU 数の両方で確かめる。
@@ -177,10 +177,10 @@ jobs:
           done
       - name: 変換制御・Mozc・モデルをつないだテスト
         env:
-          HITOIKI_REQUIRE_MOZC: 1
-          HITOIKI_REQUIRE_MODEL: 1
-          HITOIKI_CORRECTOR_CLI: ${{ github.workspace }}/build/ai/corrector_cli
-          HITOIKI_MODEL: ${{ github.workspace }}/${{ env.MODEL }}
+          FUDEHAKOBI_REQUIRE_MOZC: 1
+          FUDEHAKOBI_REQUIRE_MODEL: 1
+          FUDEHAKOBI_CORRECTOR_CLI: ${{ github.workspace }}/build/ai/corrector_cli
+          FUDEHAKOBI_MODEL: ${{ github.workspace }}/${{ env.MODEL }}
         run: ./gradlew :core:test --configure-on-demand --tests '*NagamochiIntegrationTest'
 
   app:

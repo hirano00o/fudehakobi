@@ -4,7 +4,7 @@
 #include <string>
 #include <utility>
 
-namespace hitoiki {
+namespace fudehakobi {
 
 // タブがなければ、左文脈は空。
 inline std::pair<std::string, std::string> ParseCaseLine(const std::string& line) {
@@ -13,4 +13,4 @@ inline std::pair<std::string, std::string> ParseCaseLine(const std::string& line
           tab == std::string::npos ? "" : line.substr(tab + 1)};
 }
 
-}  // namespace hitoiki
+}  // namespace fudehakobi

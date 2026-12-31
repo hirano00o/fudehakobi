@@ -12,7 +12,7 @@ cmake -S native/ai -B build/ai-android -G Ninja \
   -DCMAKE_BUILD_TYPE=Release
 cmake --build build/ai-android --target ai_bench
 
-DIR=/data/local/tmp/hitoiki
+DIR=/data/local/tmp/fudehakobi
 adb shell mkdir -p "$DIR"
 adb push build/ai-android/ai_bench "$MODEL" "$DIR/"
 for threads in 1 2 3 4 6; do
