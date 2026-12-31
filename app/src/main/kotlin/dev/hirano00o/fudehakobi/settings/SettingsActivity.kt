@@ -132,8 +132,7 @@ class SettingsActivity : Activity() {
             column.addView(
                 button(shortcut.resetLabel) {
                     capture(null)
-                    store(shortcut, null)
-                    showShortcuts()
+                    showShortcuts(blocked = shortcut.takeUnless(::reset))
                 },
             )
         }
@@ -211,12 +210,11 @@ class SettingsActivity : Activity() {
         capturedKeyCode = event.keyCode
         val chord = KeyMapper.chord(event)
         // ほかの役目に使っているキーは登録させない。いつもその役目になるキー（全角／半角キーなど）も含む。
-        val others = Shortcut.entries - shortcut
         when {
             event.keyCode == KeyEvent.KEYCODE_BACK -> capture(null)
 
-            others.none { it.fixedKeyCode == event.keyCode } &&
-                chord.canRegister(KeyMapper.isPlainInput(event), others.mapNotNull(::stored)) -> {
+            (Shortcut.entries - shortcut).none { it.fixedKeyCode == event.keyCode } &&
+                chord.canRegister(KeyMapper.isPlainInput(event), takenByOthers(shortcut)) -> {
                 store(shortcut, chord)
                 capture(null)
             }
@@ -238,16 +236,33 @@ class SettingsActivity : Activity() {
         Shortcut.EMOJI -> settings.emojiKey
     }
 
-    /** [chord] が null なら、初めの設定に戻す。 */
     private fun store(shortcut: Shortcut, chord: KeyChord?) = when (shortcut) {
         Shortcut.TOGGLE -> settings.toggleKey = chord ?: KeyChord.DEFAULT_TOGGLE
         Shortcut.EMOJI -> settings.emojiKey = chord
     }
 
-    private fun showShortcuts(rejected: Boolean = false) {
+    /** [shortcut] のほかの役目に登録している組み合わせ。 */
+    private fun takenByOthers(shortcut: Shortcut): List<KeyChord> = (Shortcut.entries - shortcut).mapNotNull(::stored)
+
+    /**
+     * [shortcut] を初めの設定に戻す。初めの設定の組み合わせをほかの役目に登録していたら、戻さずに false を返す
+     * （同じ組み合わせが 2 つの役目に付くのを防ぐ）。
+     */
+    private fun reset(shortcut: Shortcut): Boolean {
+        val initial = shortcut.initial
+        if (initial != null && !initial.canRegister(plainInput = true, takenByOthers(shortcut))) return false
+        store(shortcut, initial)
+        return true
+    }
+
+    /** [rejected] は、押されたキーを登録できなかったとき。[blocked] は、初めの設定に戻せなかった役目。 */
+    private fun showShortcuts(rejected: Boolean = false, blocked: Shortcut? = null) {
         for ((shortcut, label) in shortcutLabels) {
             val chord = stored(shortcut)
             label.text = "${shortcut.title}: " + when {
+                shortcut == blocked ->
+                    "初めの設定に戻せません。その組み合わせを、ほかのキーに登録しています（いまは ${chord?.let(::name)}）"
+
                 shortcut == capturing && rejected ->
                     "そのキーは登録できません（ふつうの入力に使うキーか、ほかに登録したキー）。${shortcut.prompt}（戻るでやめる）"
 
@@ -255,7 +270,7 @@ class SettingsActivity : Activity() {
 
                 chord == null -> "登録なし"
 
-                shortcut == Shortcut.TOGGLE && chord == KeyChord.DEFAULT_TOGGLE -> "${name(chord)}（初めの設定）"
+                chord == shortcut.initial -> "${name(chord)}（初めの設定）"
 
                 else -> "登録済み（${name(chord)}）。この組み合わせは、ほかの入力には使えなくなります"
             }
@@ -322,19 +337,28 @@ class SettingsActivity : Activity() {
 
     /**
      * 設定画面で登録するキーの役目。[fixedKeyCode] は、登録に関わらず、いつもその役目になるキー。
+     * [initial] は初めの設定で、null なら登録なし。
      */
-    private enum class Shortcut(val title: String, val prompt: String, val resetLabel: String, val fixedKeyCode: Int) {
+    private enum class Shortcut(
+        val title: String,
+        val prompt: String,
+        val resetLabel: String,
+        val fixedKeyCode: Int,
+        val initial: KeyChord?,
+    ) {
         TOGGLE(
             "日本語／英数を切り替えるキー",
             "切り替えに使うキーを押してください",
             "日本語／英数を切り替えるキーを初めの設定（Ctrl+Space）に戻す",
             KeyEvent.KEYCODE_ZENKAKU_HANKAKU,
+            KeyChord.DEFAULT_TOGGLE,
         ),
         EMOJI(
             "絵文字の一覧を出すキー",
             "キーボードの絵文字キーを押してください",
             "絵文字の一覧を出すキーの登録を消す",
             KeyEvent.KEYCODE_EMOJI_PICKER,
+            null,
         ),
     }
 

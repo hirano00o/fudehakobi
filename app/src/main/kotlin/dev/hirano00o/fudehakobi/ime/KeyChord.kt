@@ -11,9 +11,10 @@ internal data class KeyChord(val code: Int, val modifiers: Int) {
      * 設定画面で、ある役目のキーとして登録してよいか。登録すると、その組み合わせはほかに使えなくなる。
      * ふつうの入力に使うキー（[plainInput]。文字、Enter、Space、矢印など）は、Ctrl、Alt、Meta、Fn と一緒のときだけ
      * 登録できる。ほかの役目に使っている組み合わせ（[taken]）は登録できない。
+     * 番号のないキー（[KeyEvent.KEYCODE_UNKNOWN]）も登録できない（保存すると、登録なしと区別できない）。
      */
     fun canRegister(plainInput: Boolean, taken: Collection<KeyChord>): Boolean =
-        this !in taken && (modifiers and COMMAND_MASK != 0 || !plainInput)
+        code != KeyEvent.KEYCODE_UNKNOWN && this !in taken && (modifiers and COMMAND_MASK != 0 || !plainInput)
 
     companion object {
         /** 日本語入力と英数入力を切り替えるキーの、初めの設定。US 配列には専用キーがないので Ctrl+Space を使う。 */

@@ -40,6 +40,18 @@ class KeyChordTest {
     }
 
     @Test
+    fun `初めの切り替えキーは、ほかの役目に登録済みなら使えない`() {
+        assertTrue(KeyChord.DEFAULT_TOGGLE.canRegister(plainInput = true, taken = emptyList()))
+        assertFalse(KeyChord.DEFAULT_TOGGLE.canRegister(plainInput = true, taken = listOf(ctrlSpace)))
+    }
+
+    @Test
+    fun `番号のないキーは登録できない`() {
+        assertFalse(KeyChord(KeyEvent.KEYCODE_UNKNOWN, 0).canRegister(plainInput = false, taken = emptyList()))
+        assertFalse(KeyChord(KeyEvent.KEYCODE_UNKNOWN, KeyEvent.META_CTRL_ON).canRegister(plainInput = false, taken = emptyList()))
+    }
+
+    @Test
     fun `キーが同じでも、修飾キーが違えば別の組み合わせ`() {
         assertTrue(KeyChord(KeyEvent.KEYCODE_SPACE, KeyEvent.META_ALT_ON).canRegister(plainInput = true, taken = listOf(ctrlSpace)))
         val ctrlShiftSpace = KeyChord(KeyEvent.KEYCODE_SPACE, KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON)
