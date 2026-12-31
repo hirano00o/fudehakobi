@@ -26,26 +26,19 @@ internal object KeyMapper {
     /** 文字以外のキー。当たらなければ null。 */
     fun special(keyCode: Int): SpecialKey? = SPECIAL[keyCode]
 
-    /** 日本語入力と英数入力の切り替え。US 配列には専用キーがないので Ctrl+Space を使う。 */
-    fun isToggle(event: KeyEvent): Boolean = when (event.keyCode) {
-        KeyEvent.KEYCODE_SPACE -> event.isCtrlPressed && !event.isShiftPressed && !event.isAltPressed && !event.isMetaPressed
-        KeyEvent.KEYCODE_ZENKAKU_HANKAKU -> true
-        else -> false
-    }
-
-    /** キーの組み合わせを比べるための修飾キー。左右の区別と、CapsLock などの状態を落とす。 */
-    fun chordModifiers(event: KeyEvent): Int = KeyEvent.normalizeMetaState(event.metaState) and CHORD_MASK
-
     /**
-     * 絵文字の一覧を出すキーとして登録してよい組み合わせ。
-     * 登録すると、その組み合わせはほかに使えなくなる。ふつうの入力（文字、Enter、Space、矢印など）と、
-     * 日本語／英数の切り替えは登録させない。Ctrl、Alt、Meta、Fn と一緒なら登録できる。
+     * 日本語入力と英数入力の切り替え。設定画面で登録した組み合わせ（[toggle]。初めは Ctrl+Space）か、
+     * 全角／半角キー。
      */
-    fun canBeShortcut(event: KeyEvent): Boolean = !isToggle(event) &&
-        (chordModifiers(event) and COMMAND_MASK != 0 || (!event.isPrintingKey && event.keyCode !in SPECIAL))
+    fun isToggle(event: KeyEvent, toggle: KeyChord): Boolean =
+        event.keyCode == KeyEvent.KEYCODE_ZENKAKU_HANKAKU || chord(event) == toggle
 
-    private const val COMMAND_MASK =
-        KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON or KeyEvent.META_META_ON or KeyEvent.META_FUNCTION_ON
+    /** 打鍵を、比べられる組み合わせに直す。修飾キーは、左右の区別と、CapsLock などの状態を落とす。 */
+    fun chord(event: KeyEvent): KeyChord =
+        KeyChord(event.keyCode, KeyEvent.normalizeMetaState(event.metaState) and CHORD_MASK)
+
+    /** ふつうの入力に使うキー（文字、Enter、Space、矢印など）。修飾キーなしでは、ほかの役目に登録させない。 */
+    fun isPlainInput(event: KeyEvent): Boolean = event.isPrintingKey || event.keyCode in SPECIAL
 
     private const val CHORD_MASK = KeyEvent.META_SHIFT_ON or KeyEvent.META_CTRL_ON or KeyEvent.META_ALT_ON or
         KeyEvent.META_META_ON or KeyEvent.META_FUNCTION_ON or KeyEvent.META_SYM_ON

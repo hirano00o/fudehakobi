@@ -23,11 +23,16 @@ import android.widget.Switch
 import android.widget.TextView
 import dev.hirano00o.fudehakobi.LearningData
 import dev.hirano00o.fudehakobi.ai.CorrectorBenchmark
+import dev.hirano00o.fudehakobi.ime.KeyChord
 import dev.hirano00o.fudehakobi.ime.KeyMapper
 
 class SettingsActivity : Activity() {
     private lateinit var settings: Settings
-    private lateinit var emojiKeyLabel: TextView
+    private lateinit var tryOut: EditText
+    private val shortcutLabels = mutableMapOf<Shortcut, TextView>()
+
+    /** 登録するキーを受け取っている最中の、キーの役目。 */
+    private var capturing: Shortcut? = null
 
     /** 速度の測定を出す版（debug）でだけ入る。 */
     private lateinit var benchmarkResult: TextView
@@ -35,7 +40,7 @@ class SettingsActivity : Activity() {
     /** 速度を測っている最中だけ入る。 */
     private var benchmark: CorrectorBenchmark? = null
 
-    /** 絵文字の一覧を出すキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
+    /** 登録するキーを受け取っている最中に押されたキー。離したときのキーも、ここで止める。 */
     private var capturedKeyCode = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,7 +63,8 @@ class SettingsActivity : Activity() {
                 getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             },
         )
-        column.addView(EditText(this).apply { hint = "ここで試し打ち（Ctrl+Space で日本語／英数）" })
+        tryOut = EditText(this)
+        column.addView(tryOut)
         column.addView(TextView(this).apply { text = "設定は、次に入力欄を選んだときから反映されます。" })
 
         section(column, "変換")
@@ -120,23 +126,18 @@ class SettingsActivity : Activity() {
         )
 
         section(column, "キーの割り当て")
-        emojiKeyLabel = TextView(this)
-        showEmojiKey()
-        column.addView(emojiKeyLabel)
-        column.addView(
-            button("絵文字の一覧を出すキーを登録する") {
-                Settings.capturingEmojiKey = true
-                showEmojiKey()
-            },
-        )
-        column.addView(
-            button("絵文字の一覧を出すキーの登録を消す") {
-                Settings.capturingEmojiKey = false
-                settings.emojiKeyCode = 0
-                settings.emojiKeyModifiers = 0
-                showEmojiKey()
-            },
-        )
+        for (shortcut in Shortcut.entries) {
+            column.addView(TextView(this).also { shortcutLabels[shortcut] = it })
+            column.addView(button("${shortcut.title}を登録する") { capture(shortcut) })
+            column.addView(
+                button(shortcut.resetLabel) {
+                    capture(null)
+                    store(shortcut, null)
+                    showShortcuts()
+                },
+            )
+        }
+        showShortcuts()
 
         section(column, "辞書")
         column.addView(button("辞書に語を登録する") { startActivity(Intent(this, UserDictionaryActivity::class.java)) })
@@ -149,8 +150,7 @@ class SettingsActivity : Activity() {
 
     override fun onPause() {
         // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
-        Settings.capturingEmojiKey = false
-        showEmojiKey()
+        capture(null)
         stopBenchmark()
         super.onPause()
     }
@@ -195,8 +195,8 @@ class SettingsActivity : Activity() {
     }
 
     /**
-     * 絵文字の一覧を出すキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
-     * 戻るキーは、登録せずにやめる。ふつうの入力に使うキーは登録させず、続けて待つ。
+     * 登録するキーを受け取る。修飾キーだけの打鍵は待ち、次のキーと合わせて登録する。
+     * 戻るキーは、登録せずにやめる。登録できないキーは登録させず、続けて待つ。
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // 登録に使ったキーは、離すまでここで止める（繰り返しが試し打ちの欄に入らないように）。
@@ -204,39 +204,68 @@ class SettingsActivity : Activity() {
             if (event.action == KeyEvent.ACTION_UP) capturedKeyCode = 0
             return true
         }
-        if (!Settings.capturingEmojiKey || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
+        val shortcut = capturing
+        if (shortcut == null || event.action != KeyEvent.ACTION_DOWN || KeyEvent.isModifierKey(event.keyCode)) {
             return super.dispatchKeyEvent(event)
         }
         capturedKeyCode = event.keyCode
+        val chord = KeyMapper.chord(event)
+        // ほかの役目に使っているキーは登録させない。いつもその役目になるキー（全角／半角キーなど）も含む。
+        val others = Shortcut.entries - shortcut
         when {
-            event.keyCode == KeyEvent.KEYCODE_BACK -> Settings.capturingEmojiKey = false
+            event.keyCode == KeyEvent.KEYCODE_BACK -> capture(null)
 
-            KeyMapper.canBeShortcut(event) -> {
-                Settings.capturingEmojiKey = false
-                settings.emojiKeyCode = event.keyCode
-                settings.emojiKeyModifiers = KeyMapper.chordModifiers(event)
+            others.none { it.fixedKeyCode == event.keyCode } &&
+                chord.canRegister(KeyMapper.isPlainInput(event), others.mapNotNull(::stored)) -> {
+                store(shortcut, chord)
+                capture(null)
             }
 
-            else -> {
-                showEmojiKey(rejected = true)
-                return true
-            }
+            else -> showShortcuts(rejected = true)
         }
-        showEmojiKey()
         return true
     }
 
-    private fun showEmojiKey(rejected: Boolean = false) {
-        val code = settings.emojiKeyCode
-        val modifiers = settings.emojiKeyModifiers
-        val names = MODIFIER_NAMES.filter { modifiers and it.first != 0 }.map { it.second }
-        val chord = (names + KeyEvent.keyCodeToString(code)).joinToString(" + ")
-        emojiKeyLabel.text = "絵文字の一覧を出すキー: " + when {
-            rejected -> "そのキーは登録できません（ふつうの入力に使うキー）。絵文字キーを押してください（戻るでやめる）"
-            Settings.capturingEmojiKey -> "キーボードの絵文字キーを押してください（戻るでやめる）"
-            code == 0 -> "登録なし"
-            else -> "登録済み（$chord）。この組み合わせは、ほかの入力には使えなくなります"
+    /** [shortcut] のキーを受け取り始める。null なら、受け取りをやめる。 */
+    private fun capture(shortcut: Shortcut?) {
+        capturing = shortcut
+        Settings.capturingKey = shortcut != null
+        showShortcuts()
+    }
+
+    private fun stored(shortcut: Shortcut): KeyChord? = when (shortcut) {
+        Shortcut.TOGGLE -> settings.toggleKey
+        Shortcut.EMOJI -> settings.emojiKey
+    }
+
+    /** [chord] が null なら、初めの設定に戻す。 */
+    private fun store(shortcut: Shortcut, chord: KeyChord?) = when (shortcut) {
+        Shortcut.TOGGLE -> settings.toggleKey = chord ?: KeyChord.DEFAULT_TOGGLE
+        Shortcut.EMOJI -> settings.emojiKey = chord
+    }
+
+    private fun showShortcuts(rejected: Boolean = false) {
+        for ((shortcut, label) in shortcutLabels) {
+            val chord = stored(shortcut)
+            label.text = "${shortcut.title}: " + when {
+                shortcut == capturing && rejected ->
+                    "そのキーは登録できません（ふつうの入力に使うキーか、ほかに登録したキー）。${shortcut.prompt}（戻るでやめる）"
+
+                shortcut == capturing -> "${shortcut.prompt}（戻るでやめる）"
+
+                chord == null -> "登録なし"
+
+                shortcut == Shortcut.TOGGLE && chord == KeyChord.DEFAULT_TOGGLE -> "${name(chord)}（初めの設定）"
+
+                else -> "登録済み（${name(chord)}）。この組み合わせは、ほかの入力には使えなくなります"
+            }
         }
+        tryOut.hint = "ここで試し打ち（${name(settings.toggleKey)} で日本語／英数）"
+    }
+
+    private fun name(chord: KeyChord): String {
+        val modifiers = MODIFIER_NAMES.filter { chord.modifiers and it.first != 0 }.map { it.second }
+        return (modifiers + KeyEvent.keyCodeToString(chord.code).removePrefix("KEYCODE_")).joinToString(" + ")
     }
 
     /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
@@ -289,6 +318,24 @@ class SettingsActivity : Activity() {
         text = label
         isChecked = value
         setOnCheckedChangeListener { _, checked -> onChange(checked) }
+    }
+
+    /**
+     * 設定画面で登録するキーの役目。[fixedKeyCode] は、登録に関わらず、いつもその役目になるキー。
+     */
+    private enum class Shortcut(val title: String, val prompt: String, val resetLabel: String, val fixedKeyCode: Int) {
+        TOGGLE(
+            "日本語／英数を切り替えるキー",
+            "切り替えに使うキーを押してください",
+            "日本語／英数を切り替えるキーを初めの設定（Ctrl+Space）に戻す",
+            KeyEvent.KEYCODE_ZENKAKU_HANKAKU,
+        ),
+        EMOJI(
+            "絵文字の一覧を出すキー",
+            "キーボードの絵文字キーを押してください",
+            "絵文字の一覧を出すキーの登録を消す",
+            KeyEvent.KEYCODE_EMOJI_PICKER,
+        ),
     }
 
     private companion object {
