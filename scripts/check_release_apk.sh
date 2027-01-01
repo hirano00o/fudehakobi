@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# release の APK が、配れる形になっていることを確かめる。
+# release の APK が、配れる形になっていることを確かめる。AAB は、scripts/aab_base_as_apk.sh で詰め直したものを渡す。
 #   - デバッグ可能でない。デバッグ可能な APK は、PC につなぐとアプリの領域（学習内容、登録した語）を読み出せる
 #   - コードの縮小（R8）の後も、ネイティブのライブラリと protobuf が名前で探すものが残っている
 #     （app/proguard-rules.pro の指定が効いている）。足りないと、実機で動かして初めて失敗する
@@ -16,9 +16,10 @@ dexdump=$(find "$ANDROID_HOME/build-tools" -name dexdump | sort -V | tail -n 1)
 
 # 書式が変わって見落とすことがないように、マニフェストの属性そのものを見る。
 # debuggable（0x0101000f）は、release では書かれない。
+# protobuf 形式（AAB を詰め直したもの）では、値の後に元の文字列（Raw）が付く。
 manifest=$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")
 grep -q 'E: application' <<<"$manifest" || { echo "マニフェストを読めない" >&2; exit 1; }
-if grep 'debuggable(0x0101000f)' <<<"$manifest" | grep -v '=false$'; then
+if grep 'debuggable(0x0101000f)' <<<"$manifest" | grep -vE '=false( \(Raw: "false"\))?$'; then
   echo "APK がデバッグ可能" >&2
   exit 1
 fi
