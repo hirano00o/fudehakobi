@@ -150,6 +150,9 @@ jobs:
             --ks-pass env:KEYSTORE_PASSWORD --out "$APK" "$RUNNER_TEMP"/unsigned/*.apk
       - name: APK が固定の鍵で署名されていること
         run: scripts/check_apk_signature.sh "$APK"
+      # 署名は APK を書き直す。配るファイルでも、ライブラリが 16 KB の境界に置かれていることを確かめる。
+      - name: 署名した APK が 16 KB のページサイズに対応していること
+        run: scripts/check_page_size.sh "$APK"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fudehakobi-apk
