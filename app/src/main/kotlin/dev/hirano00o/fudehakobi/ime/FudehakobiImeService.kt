@@ -9,7 +9,6 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.UnderlineSpan
-import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -29,7 +28,6 @@ import dev.hirano00o.fudehakobi.core.KeyRoute
 import dev.hirano00o.fudehakobi.core.LeftContext
 import dev.hirano00o.fudehakobi.core.LiveConversionController
 import dev.hirano00o.fudehakobi.core.Phase
-import dev.hirano00o.fudehakobi.core.Timer
 import dev.hirano00o.fudehakobi.core.ViewState
 import dev.hirano00o.fudehakobi.mozc.MozcEngine
 import dev.hirano00o.fudehakobi.settings.Settings
@@ -375,21 +373,10 @@ class FudehakobiImeService : InputMethodService() {
         return consumed
     }
 
-    /**
-     * 受け取ったキーの記録。パスワードなどの欄では出さない（行の数から長さが分かる）。
-     *
-     * 文字のキーは、修飾キーと一緒でも `char` とだけ出す。Shift と CapsLock は、大文字か小文字かが
-     * 分かるので出さない。
-     */
+    /** 受け取ったキーの記録（[KeyTrace]）。パスワードなどの欄では出さない（行の数から長さが分かる）。 */
     private fun traceKey(what: String, event: KeyEvent, wasJapanese: Boolean, consumed: Boolean) {
         if (secretField) return
-        trace {
-            val key = if (event.isPrintingKey) "char" else KeyEvent.keyCodeToString(event.keyCode)
-            val modifiers = event.metaState and (KeyEvent.META_SHIFT_MASK or KeyEvent.META_CAPS_LOCK_ON or META_CAP_LOCKED).inv()
-            "$what key=$key modifiers=0x${modifiers.toString(16)} repeat=${event.repeatCount} " +
-                "source=0x${event.source.toString(16)} device=${event.deviceId} flags=0x${event.flags.toString(16)} " +
-                "japanese=$wasJapanese raw=$rawField consumed=$consumed"
-        }
+        trace { KeyTrace.message(what, event, wasJapanese, rawField, consumed) }
     }
 
     /**
@@ -587,18 +574,6 @@ class FudehakobiImeService : InputMethodService() {
         if (visible && tracing) candidateView?.post { trace { "strip after layout ${windowState()}" } }
     }
 
-    /**
-     * 表示の不具合を調べるための記録。`adb shell setprop log.tag.FudehakobiIme DEBUG` で有効になる。
-     * 入力内容（読み、変換結果、左文脈、どの文字のキーを押したか）は出さない。件数、表示の状態、欄の種類、
-     * 文字以外のキーの名前（ENTER、矢印、修飾キーなど）を出す。
-     * 行の数と時刻から、打鍵の回数と間隔は分かる。
-     */
-    private inline fun trace(message: () -> String) {
-        if (tracing) Log.d(TAG, message())
-    }
-
-    private val tracing get() = Log.isLoggable(TAG, Log.DEBUG)
-
     private fun windowState(): String {
         val strip = candidateView
         val decor = window?.window?.decorView
@@ -635,29 +610,8 @@ class FudehakobiImeService : InputMethodService() {
         return s
     }
 
-    private class HandlerTimer(private val handler: Handler) : Timer {
-        private var scheduled: Runnable? = null
-
-        override fun schedule(delayMs: Long, action: () -> Unit) {
-            cancel()
-            scheduled = Runnable {
-                scheduled = null
-                action()
-            }.also { handler.postDelayed(it, delayMs) }
-        }
-
-        override fun cancel() {
-            scheduled?.let(handler::removeCallbacks)
-            scheduled = null
-        }
-    }
-
     private companion object {
-        const val TAG = "FudehakobiIme"
         const val ENGLISH_WORDS = "english_words.txt"
-
-        /** KeyEvent の公開されていない META_CAP_LOCKED。大文字か小文字かが分かるので、記録から除く。 */
-        const val META_CAP_LOCKED = 0x100
         const val FOCUS_COLOR = 0x553F7FFF
         const val CORRECTED_COLOR = 0x33338D85
     }

@@ -181,7 +181,7 @@ internal class EmojiPanel(
     } catch (e: RuntimeException) {
         // テーマの属性が足りないなどで、部品を作れないことがある。IME ごと落とさない。
         failed = true
-        Log.e(TAG, "絵文字の一覧を作れない", e)
+        Log.e(TRACE_TAG, "絵文字の一覧を作れない", e)
         null
     }
 
@@ -216,7 +216,6 @@ internal class EmojiPanel(
         }
 
         private const val PREFS = "emoji"
-        private const val TAG = "FudehakobiIme"
         private const val HEIGHT_DP = 360
         private const val MARGIN_DP = 16
         private const val STATUS_BAR_DP = 48
