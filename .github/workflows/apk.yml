@@ -7,6 +7,9 @@ on:
   pull_request:
     paths: &paths
       - .github/workflows/apk.yml
+      - .github/actions/setup-jdk/action.yml
+      - .github/actions/model-cache/action.yml
+      - .github/actions/mozc-build/action.yml
       - scripts/build_mozc.sh
       - scripts/add_dictionary_words.py
       - scripts/add_emoticons.py
@@ -38,16 +41,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - name: モデルのキャッシュ
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: app/src/main/assets/*.gguf
-          key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
+      - uses: ./.github/actions/setup-jdk
+      - uses: ./.github/actions/model-cache
       - name: 依存物の取得
         run: scripts/fetch_deps.sh
       # キーにこのファイルを含めない。含めると、署名などの無関係な変更でも Mozc を作り直す。
@@ -62,25 +57,13 @@ jobs:
             app/src/main/assets/mozc.data
             app/src/main/assets/english_words.txt
           key: mozc-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'scripts/make_english_words.py', 'data/emoticons.tsv') }}
-      # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
-      - name: Bazel のキャッシュの復元
-        if: steps.mozc.outputs.cache-hit != 'true'
-        id: bazel
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+      # Bazel のキャッシュの復元、ビルド、Bazel のキャッシュの保存。
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
-        env:
-          BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel_disk_cache
-        run: scripts/build_mozc.sh
-      - name: Bazel のキャッシュの保存
-        if: always() && steps.mozc.outputs.cache-hit != 'true' && steps.bazel.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/mozc-build
         with:
-          path: ${{ runner.temp }}/bazel_disk_cache
-          key: ${{ steps.bazel.outputs.cache-primary-key }}
+          script: scripts/build_mozc.sh
+          bazel-cache-key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       # ここでは署名しない。ビルドの手順（Gradle、Bazel、取得したソース）に、署名の鍵を見せないため。
       - name: APK のビルド（署名なし）
         run: ./gradlew :app:assembleRelease

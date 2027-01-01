@@ -1,0 +1,35 @@
+name: Mozc のビルド
+description: >-
+  Bazel のキャッシュを復元し、Mozc をビルドして、Bazel のキャッシュを保存する。
+  成果物のキャッシュが当たったときに飛ばす条件（if）は、呼ぶ側に書く。
+
+inputs:
+  script:
+    description: ビルドのスクリプト（scripts/build_mozc.sh か scripts/build_mozc_helper.sh）
+    required: true
+  bazel-cache-key:
+    description: Bazel のキャッシュのキー。呼ぶ側で hashFiles を使って作る。
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
+    - name: Bazel のキャッシュの復元
+      id: bazel
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/bazel_disk_cache
+        key: ${{ inputs.bazel-cache-key }}
+    - name: Mozc のビルド
+      shell: bash
+      env:
+        BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel_disk_cache
+        BUILD_SCRIPT: ${{ inputs.script }}
+      run: '"$BUILD_SCRIPT"'
+    - name: Bazel のキャッシュの保存
+      if: always() && steps.bazel.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/bazel_disk_cache
+        key: ${{ steps.bazel.outputs.cache-primary-key }}
