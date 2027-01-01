@@ -12,6 +12,8 @@ import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.KeyEvent
+import android.view.Menu
+import android.view.MenuItem
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
@@ -147,17 +149,43 @@ class SettingsActivity : Activity() {
         // 速度の測定は開発のためのもの。配る版（release）には出さない。
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) addBenchmark(column)
 
-        section(column, "このアプリについて")
-        // 不具合の報告に写せるように、選べるようにする。
-        column.addView(
-            TextView(this).apply {
-                text = aboutText()
-                setTextIsSelectable(true)
-            },
-        )
-
         setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
+
+    /** 画面の右上のメニュー（︙）に「このアプリについて」を置く。選ぶと、小さな窓で出す。メニューは、テーマにアクションバーがあるので出る。 */
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menu.add(ABOUT_TITLE).apply {
+            setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+            setOnMenuItemClickListener {
+                showAbout()
+                true
+            }
+        }
+        return true
+    }
+
+    private fun showAbout() {
+        // キーの受け取りの途中なら、やめる。窓を閉じた後に、受け取りが続いたままにしない。
+        capture(null)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(ABOUT_TITLE)
+            .setMessage(aboutText())
+            .setPositiveButton("閉じる", null)
+            .show()
+        // 不具合の報告に写せるように、選べるようにする。
+        dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
+    }
+
+    /** 名前、版、ビルドの元、同梱物の版。どのビルドかを見分けるためのもの。 */
+    private fun aboutText() = listOf(
+        "${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        "ビルドの元: ${BuildConfig.SOURCE_COMMIT.ifEmpty { "不明" }}",
+        "かな漢字変換: Mozc ${BuildConfig.MOZC_COMMIT}",
+        "AI 補正: ${MODEL_ASSET.removeSuffix(".gguf")}",
+        "インターネットに接続しません。権限を 1 つも持ちません。",
+        // 文字で出すだけ。開くのは利用者が写して行う（このアプリからは何も開かない）。
+        "ソースコード: $SOURCE_URL",
+    ).joinToString("\n")
 
     override fun onPause() {
         // 受け取りの途中で画面を離れたら、やめる。IME がキーを使わないままになるのを防ぐ。
@@ -295,17 +323,6 @@ class SettingsActivity : Activity() {
         return (modifiers + KeyEvent.keyCodeToString(chord.code).removePrefix("KEYCODE_")).joinToString(" + ")
     }
 
-    /** 名前、版、ビルドの元、同梱物の版。どのビルドかを見分けるためのもの。 */
-    private fun aboutText() = listOf(
-        "${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-        "ビルドの元: ${BuildConfig.SOURCE_COMMIT.ifEmpty { "不明" }}",
-        "かな漢字変換: Mozc ${BuildConfig.MOZC_COMMIT}",
-        "AI 補正: ${MODEL_ASSET.removeSuffix(".gguf")}",
-        "インターネットに接続しません。権限を 1 つも持ちません。",
-        // 文字で出すだけ。開くのは利用者が写して行う（このアプリからは何も開かない）。
-        "ソースコード: $SOURCE_URL",
-    ).joinToString("\n")
-
     /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
     private fun section(column: LinearLayout, title: String) {
         val density = resources.displayMetrics.density
@@ -386,6 +403,7 @@ class SettingsActivity : Activity() {
     }
 
     private companion object {
+        const val ABOUT_TITLE = "このアプリについて"
         const val SOURCE_URL = "https://github.com/hirano00o/fudehakobi"
         const val SLIDER_STEP_MS = 50
 
