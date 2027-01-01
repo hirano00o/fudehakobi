@@ -23,7 +23,7 @@ internal class EmojiController(
     private val panelLazy = lazy { EmojiPanel(context, { mayRecord }, onPick) }
     private val panel by panelLazy
 
-    /** 選んだ絵文字を「最近使った絵文字」に覚えてよい欄か。学習を止めている欄とパスワードなどの欄では覚えない。 */
+    /** 選んだ絵文字を「最近使った絵文字」に覚えてよい欄か。学習を止めている欄とパスワードなどの欄では覚えない。書くのは、入力欄を選んだとき（onStartInput）だけ。 */
     var mayRecord = false
 
     /** 絵文字キーを押したが、IME のウィンドウが閉じていた。開いたら絵文字の一覧を出す。 */

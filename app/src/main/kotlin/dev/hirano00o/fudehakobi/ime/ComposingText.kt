@@ -11,7 +11,7 @@ private const val FOCUS_COLOR = 0x553F7FFF
 private const val CORRECTED_COLOR = 0x33338D85
 
 /** 入力欄に出す未確定文字列に、下線と、注目している文節、補正した印、カーソルの位置の色を付ける。 */
-internal fun decorate(state: ViewState): CharSequence {
+internal fun composingText(state: ViewState): CharSequence {
     val s = SpannableString(state.text)
     if (s.isEmpty()) return s
     s.setSpan(UnderlineSpan(), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
