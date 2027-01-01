@@ -96,6 +96,10 @@ jobs:
             assets/licenses/index.tsv; do
             grep -Fxq "$f" <<<"$files" || { echo "APK に $f がない" >&2; exit 1; }
           done
+          # ネイティブのライブラリは、上の 2 つだけ。C++ 標準ライブラリ（libc++_shared.so）などが別に入ると、
+          # ライセンスの表示（THIRD_PARTY.md）の前提が変わる。
+          extra=$(grep '^lib/' <<<"$files" | grep -Fxv -e lib/arm64-v8a/libmozc.so -e lib/arm64-v8a/libfudehakobi_ai.so || true)
+          [[ -z "$extra" ]] || { echo "APK に、想定していないライブラリがある: $extra" >&2; exit 1; }
           ls -l "$APK"
       # 署名のジョブに渡すためのもの。署名がないので、端末には入れられない。PR では渡さない。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -31,7 +31,7 @@ Gradle Wrapper（`gradlew`、`gradlew.bat`、`gradle/wrapper/`。Apache License 
 | UniDic、NEologd | SudachiDict（SudachiDict の LEGAL が挙げている）。足した語がどの語彙ファイルから作られたかは確かめていない | UniDic は BSD 3-Clause。NEologd は Apache License 2.0 |
 | Kotlin の標準ライブラリ、kotlinx.coroutines、Guava ほか | Kotlin で書いたコードと AndroidX が使う | Apache License 2.0（Checker Framework Qualifiers は MIT） |
 
-NDK の C++ 標準ライブラリ（libc++）は、Apache License 2.0 に LLVM の例外が付く。例外は、コンパイルの結果として成果物に埋め込まれる部分について、表示の条件（第 4 条 (a)(b)(d)）を外している。アプリ内には載せていない。
+NDK の C++ 標準ライブラリ（libc++）は、Apache License 2.0 に LLVM の例外が付く。例外は、コンパイルの結果として成果物に埋め込まれる部分について、表示の条件（第 4 条 (a)(b)(d)）を外している。アプリ内には載せていない。別のファイル（`libc++_shared.so`）として APK に入っていないことは、`.github/workflows/apk.yml` が確かめる。
 
 Mozc が同梱物の一覧に挙げている Qt Base と Windows Implementation Library は、Android 向けのビルドでは使わないと読めるので、載せていない。
 
