@@ -4,11 +4,6 @@ import android.content.res.Configuration
 import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.BackgroundColorSpan
-import android.text.style.UnderlineSpan
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -62,19 +57,10 @@ class FudehakobiImeService : InputMethodService() {
     /** 絵文字キーを押したが、IME のウィンドウが閉じていた。開いたら絵文字の一覧を出す。 */
     private var pendingEmoji = false
 
-    /** 入力の種類がない欄（ターミナルなど）。 */
-    private var noInputType = false
+    /** いまの入力欄の種類。入力欄を選んだときに決める。 */
+    private var fieldKind = FieldKind.PLAIN
 
     private var japanese = true
-
-    /** パスワード欄など、変換してはいけない欄。 */
-    private var directField = false
-
-    /** 端末エミュレーターなど、未確定文字列を表示できない欄。候補欄に代わりに出す。 */
-    private var rawField = false
-
-    /** パスワードなどの欄。見えるパスワードの欄を含む。キーの記録を出さない。 */
-    private var secretField = false
 
     private var leftContext = ""
     private var composingShown = false
@@ -254,24 +240,9 @@ class FudehakobiImeService : InputMethodService() {
         showStrip(null)
 
         val type = attribute.inputType
-        val variation = type and InputType.TYPE_MASK_VARIATION
-        val password = when (type and InputType.TYPE_MASK_CLASS) {
-            InputType.TYPE_CLASS_TEXT ->
-                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+        fieldKind = FieldKind.of(type)
 
-            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> true
-
-            else -> false
-        }
-        directField = password
-        val visiblePassword = type and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
-            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        noInputType = type == InputType.TYPE_NULL
-        rawField = noInputType || visiblePassword
-        secretField = directField || visiblePassword
-
-        floatingEnabled = settings.floatingCandidates && !directField
+        floatingEnabled = settings.floatingCandidates && !fieldKind.direct
         // 前の欄で頼んだまま出せなかった絵文字の一覧を、後から出さない。同じ欄の入力のやり直しでは残す。
         if (!restarting) pendingEmoji = false
         emojiKey = settings.emojiKey
@@ -280,7 +251,7 @@ class FudehakobiImeService : InputMethodService() {
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
             "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +
-                "direct=$directField raw=$rawField"
+                "direct=${fieldKind.direct} raw=${fieldKind.raw}"
         }
         if (floatingEnabled) {
             val accepted = currentInputConnection?.requestCursorUpdates(
@@ -291,7 +262,7 @@ class FudehakobiImeService : InputMethodService() {
 
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val learning = settings.learning && !private
-        recordEmoji = learning && !secretField
+        recordEmoji = learning && !fieldKind.secret
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
         engine?.reloadUserDictionaryIfChanged()
@@ -375,8 +346,8 @@ class FudehakobiImeService : InputMethodService() {
 
     /** 受け取ったキーの記録（[KeyTrace]）。パスワードなどの欄では出さない（行の数から長さが分かる）。 */
     private fun traceKey(what: String, event: KeyEvent, wasJapanese: Boolean, consumed: Boolean) {
-        if (secretField) return
-        trace { KeyTrace.message(what, event, wasJapanese, rawField, consumed) }
+        if (fieldKind.secret) return
+        trace { KeyTrace.message(what, event, wasJapanese, fieldKind.raw, consumed) }
     }
 
     /**
@@ -396,7 +367,7 @@ class FudehakobiImeService : InputMethodService() {
             return true
         }
         val c = controller
-        if (c == null || directField) return passToApp(keyCode, event)
+        if (c == null || fieldKind.direct) return passToApp(keyCode, event)
         if (KeyMapper.isToggle(event, toggleKey)) {
             if (event.repeatCount == 0) toggle(c)
             heldKeys += keyCode
@@ -423,12 +394,12 @@ class FudehakobiImeService : InputMethodService() {
      * 自分で受けて処理するアプリ（ブラウザのページ内検索で、Enter で次へ進むなど）で、Enter が効かなくなる。
      */
     private fun passToApp(keyCode: Int, event: KeyEvent): Boolean {
-        val route = KeyRoute.of(KeyMapper.special(keyCode), typed = !noInputType, connected = currentInputConnection != null)
+        val route = KeyRoute.of(KeyMapper.special(keyCode), typed = !fieldKind.noInputType, connected = currentInputConnection != null)
         // 届いたキーをそのまま送るので、修飾キーと繰り返しは伝わる。
         val sent = route == KeyRoute.CONNECTION && currentInputConnection?.sendKeyEvent(event) == true
         if (sent) sentKeys += keyCode
         // パスワードなどの欄では、キーの記録（[traceKey]）と同じく出さない。削除の回数が分かってしまう。
-        if (route != KeyRoute.RAW && !secretField) trace { "pass route=$route sent=$sent" }
+        if (route != KeyRoute.RAW && !fieldKind.secret) trace { "pass route=$route sent=$sent" }
         return sent || super.onKeyDown(keyCode, event)
     }
 
@@ -457,7 +428,7 @@ class FudehakobiImeService : InputMethodService() {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         lastCandidatesStart = candidatesStart
         val c = controller ?: return
-        if (c.isIdle || rawField) return
+        if (c.isIdle || fieldKind.raw) return
         if (candidatesStart >= 0) {
             if (newSelStart < candidatesStart || newSelStart > candidatesEnd) dropComposition(c)
         } else {
@@ -509,7 +480,7 @@ class FudehakobiImeService : InputMethodService() {
                 composingShown = false
                 updateContext(leftContext + commit)
             }
-            if (!rawField) {
+            if (!fieldKind.raw) {
                 if (state.segments.isNotEmpty()) {
                     ic.setComposingText(decorate(state), 1)
                     composingShown = true
@@ -540,7 +511,7 @@ class FudehakobiImeService : InputMethodService() {
      */
     private fun showStrip(state: ViewState?) {
         val shown = state != null
-        val preedit = if (rawField) state?.text else null
+        val preedit = if (fieldKind.raw) state?.text else null
         val decor = window?.window?.decorView
         // ウィンドウが要求済みでない間（出し直しを頼んで待っている間を含む）は、浮かせない。
         // 下で候補欄を隠すとウィンドウごと閉じ、浮かせた表示も一緒に消える。
@@ -564,7 +535,7 @@ class FudehakobiImeService : InputMethodService() {
 
     private fun updateStrip(state: ViewState) {
         val visible = state.phase != Phase.IDLE &&
-            (rawField || state.candidates.isNotEmpty() || state.corrected)
+            (fieldKind.raw || state.candidates.isNotEmpty() || state.corrected)
         showStrip(if (visible) state else null)
         trace {
             "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
@@ -588,31 +559,7 @@ class FudehakobiImeService : InputMethodService() {
             "floating=${floating?.isShowing} anchor=${floating?.hasAnchor}"
     }
 
-    private fun decorate(state: ViewState): CharSequence {
-        val s = SpannableString(state.text)
-        if (s.isEmpty()) return s
-        s.setSpan(UnderlineSpan(), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (state.corrected) {
-            s.setSpan(BackgroundColorSpan(CORRECTED_COLOR), 0, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        var start = 0
-        for (segment in state.segments) {
-            val end = start + segment.value.length
-            if (segment.highlighted) {
-                s.setSpan(BackgroundColorSpan(FOCUS_COLOR), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-            start = end
-        }
-        // 途中にあるカーソルは、次の文字に色を付けて示す。
-        if (state.phase == Phase.COMPOSING && state.cursor < s.length) {
-            s.setSpan(BackgroundColorSpan(FOCUS_COLOR), state.cursor, state.cursor + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        return s
-    }
-
     private companion object {
         const val ENGLISH_WORDS = "english_words.txt"
-        const val FOCUS_COLOR = 0x553F7FFF
-        const val CORRECTED_COLOR = 0x33338D85
     }
 }
