@@ -1,0 +1,57 @@
+name: probe
+
+# mozc-build の composite action の動き（復元、ビルド、保存）を、短いスクリプトで確かめるための一時的なもの。
+# main には入れない。
+on:
+  push:
+    branches: [claude/refactor-ci-probe]
+
+permissions:
+  contents: read
+
+jobs:
+  ok:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mozc のビルド
+        uses: ./.github/actions/mozc-build
+        with:
+          script: probe/ok.sh
+          bazel-cache-key: probe-ok-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 後の手順
+        run: cat "$RUNNER_TEMP/bazel_disk_cache/marker"
+  fail:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Mozc のビルド
+        uses: ./.github/actions/mozc-build
+        with:
+          script: probe/fail.sh
+          bazel-cache-key: probe-fail-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: 後の手順（動かないはず）
+        run: echo "ここは動かない"
+  skipped:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: mozc
+        run: echo "cache-hit=true" >> "$GITHUB_OUTPUT"
+      - name: Mozc のビルド
+        if: steps.mozc.outputs.cache-hit != 'true'
+        uses: ./.github/actions/mozc-build
+        with:
+          script: probe/fail.sh
+          bazel-cache-key: probe-skip-${{ github.run_id }}
+      - name: 後の手順
+        run: echo "飛ばしたあとも続く"
