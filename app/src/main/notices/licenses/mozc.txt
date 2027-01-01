@@ -1,5 +1,5 @@
 かな漢字変換。https://github.com/google/mozc
-下の文面の後半（Files: src/data/dictionary*）は、辞書データ（IPAdic 由来）の条件。
+下の文面の後半（Files: src/data/dictionary*）は、辞書データ（IPAdic、ICOT、沖縄辞書）の条件。
 
 ------------------------------------------------------------
 

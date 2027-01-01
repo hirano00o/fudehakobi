@@ -92,7 +92,8 @@ jobs:
         run: |
           files=$(unzip -Z1 "$APK")
           for f in lib/arm64-v8a/libmozc.so lib/arm64-v8a/libfudehakobi_ai.so \
-            assets/mozc.data assets/english_words.txt assets/nagamochi-v1-stage2-Q5_K_M.gguf; do
+            assets/mozc.data assets/english_words.txt assets/nagamochi-v1-stage2-Q5_K_M.gguf \
+            assets/licenses/index.tsv; do
             grep -Fxq "$f" <<<"$files" || { echo "APK に $f がない" >&2; exit 1; }
           done
           ls -l "$APK"
