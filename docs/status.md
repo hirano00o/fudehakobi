@@ -19,7 +19,7 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 - `scripts/build_mozc.sh` による、固定した版の Mozc の `libmozc.so`（arm64-v8a）と `mozc.data` のビルド
 - それらとモデルを入れた release の APK のビルド。APK に `libmozc.so`、`libfudehakobi_ai.so`、`mozc.data`、モデルが入っていて、権限を要求せず、上の `scripts/check_release_apk.sh` が通ること。署名は別のジョブ（`sign`）が行い、固定の鍵で署名されていることを確かめる（main と手動の実行だけ。PR では署名しない）。debug の APK を作っていたときは約 115 MB（成果物の zip は約 94 MB）だった。release では測り直していない
 - 同じ Gradle の実行で作る、署名なしの AAB（Google Play へ出す形。`:app:bundleRelease`）。モジュールが `base` だけで署名がないこと、権限を要求しないこと、デバッグ可能でないこと、縮小の後に必要なものが残っていること（AAB のマニフェストは protobuf 形式なので、`scripts/aab_base_as_apk.sh` で APK と同じ並びに詰め直して、APK と同じ検査にかける。bundletool は使っていない）、assets とネイティブのライブラリが APK と同じであること。AAB は検査するだけで、署名せず、成果物にもしない
-- APK と AAB の中のネイティブのライブラリ（`libmozc.so`、`libfudehakobi_ai.so`）の、ELF の LOAD セグメントの並びが 16 KB 以上であること。APK では、ライブラリが zip の中で 16 KB の境界に置かれていること（`scripts/check_page_size.sh`）。ページサイズが 16 KB の端末や、Google Play から入れた形で動かして確かめてはいない
+- APK と AAB の中のネイティブのライブラリ（`libmozc.so`、`libfudehakobi_ai.so`）の、ELF の LOAD セグメントの並びが 16 KB 以上であること。APK では、ライブラリが zip の中で 16 KB の境界に置かれていること（`scripts/check_page_size.sh`）。署名した後の APK でも、同じことを確かめる（署名のジョブ。この手順を足してからは、まだ動かしていない）。ページサイズが 16 KB の端末や、Google Play から入れた形で動かして確かめてはいない
   - キャッシュがないとき、全体で約 25 分かかった。キャッシュがあるときは約 4 分半
 
 手元で一度確かめたもの。
