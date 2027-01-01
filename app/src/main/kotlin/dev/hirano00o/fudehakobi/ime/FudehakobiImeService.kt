@@ -7,7 +7,6 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.WindowInsets
 import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -22,7 +21,6 @@ import dev.hirano00o.fudehakobi.core.KeyResult
 import dev.hirano00o.fudehakobi.core.KeyRoute
 import dev.hirano00o.fudehakobi.core.LeftContext
 import dev.hirano00o.fudehakobi.core.LiveConversionController
-import dev.hirano00o.fudehakobi.core.Phase
 import dev.hirano00o.fudehakobi.core.ViewState
 import dev.hirano00o.fudehakobi.mozc.MozcEngine
 import dev.hirano00o.fudehakobi.settings.Settings
@@ -36,16 +34,11 @@ class FudehakobiImeService : InputMethodService() {
     private var corrector: LocalCorrector? = null
     private var controller: LiveConversionController? = null
     private var feedback: FeedbackStore? = null
-    private var candidateView: CandidateView? = null
+    private lateinit var strip: CandidateStrip
     private var guideView: View? = null
     private val emoji = EmojiController(this, ::emojiAnchor, { requestShowSelf(0) }, ::pickEmoji)
     private var emojiKey: KeyChord? = null
     private var toggleKey = KeyChord.DEFAULT_TOGGLE
-    private var floating: FloatingCandidates? = null
-
-    /** 候補欄を、入力中の文字の近くに出す設定か。入力欄を選んだときに読む。 */
-    private var floatingEnabled = false
-    private var showSelfRequested = false
 
     /** 入力欄とのつながりを通して送ったキー（Enter、Backspace、Delete）。離したときも同じ道で送る。 */
     private val sentKeys = mutableSetOf<Int>()
@@ -68,7 +61,13 @@ class FudehakobiImeService : InputMethodService() {
     override fun onCreate() {
         super.onCreate()
         settings = Settings(this)
-        floating = FloatingCandidates(this, ::select)
+        strip = CandidateStrip(
+            this,
+            ::select,
+            raw = { fieldKind.raw },
+            japanese = { japanese },
+            evaluateInput = { super.onEvaluateInputViewShown() },
+        )
         Settings.clearLearningNow = ::clearLearningIfPending
         val mozc = MozcEngine.create(this)
         if (mozc == null) {
@@ -123,7 +122,7 @@ class FudehakobiImeService : InputMethodService() {
     override fun onDestroy() {
         Settings.clearLearningNow = null
         handler.removeCallbacksAndMessages(null)
-        floating?.dismiss()
+        strip.dismissFloating()
         emoji.hideIfCreated()
         engine?.sync()
         corrector?.close()
@@ -136,7 +135,7 @@ class FudehakobiImeService : InputMethodService() {
      * 物理キーボードがあっても、入力ビューを出す扱いにする。
      *
      * 既定では端末の設定（物理キーボードの使用中に画面キーボードを表示する）に従い、オフだと
-     * [showStrip] がウィンドウを出すよう頼んでも断られる。物理キーボードの使用中、入力ビューの中身は
+     * [CandidateStrip.show] がウィンドウを出すよう頼んでも断られる。物理キーボードの使用中、入力ビューの中身は
      * [updateGuide] が隠す。枠組みが super の呼び出しを求めるので呼ぶが、結果は使わない。
      */
     override fun onEvaluateInputViewShown(): Boolean {
@@ -144,8 +143,7 @@ class FudehakobiImeService : InputMethodService() {
         return true
     }
 
-    override fun onCreateCandidatesView(): View =
-        CandidateView(this, onSelect = ::select).also { candidateView = it }
+    override fun onCreateCandidatesView(): View = strip.createView()
 
     private fun select(id: Int) {
         controller?.let { handle(it.onCandidate(id)) }
@@ -191,7 +189,7 @@ class FudehakobiImeService : InputMethodService() {
     /** 絵文字の一覧を出し入れする。 */
     private fun toggleEmoji() {
         emoji.toggle()
-        trace { "emoji shown=${emoji.isOpen} pending=${emoji.pending} ${windowState()}" }
+        trace { "emoji shown=${emoji.isOpen} pending=${emoji.pending} ${strip.windowState()}" }
     }
 
     /** 絵文字の一覧を付ける IME のウィンドウ。ウィンドウが出ていなければ null。 */
@@ -215,25 +213,23 @@ class FudehakobiImeService : InputMethodService() {
         composingShown = false
         lastCandidatesStart = -1
         heldKeys.clear()
-        showSelfRequested = false
-        floating?.clear()
-        showStrip(null)
+        strip.onStartInput()
 
         val type = attribute.inputType
         fieldKind = FieldKind.of(type)
 
-        floatingEnabled = settings.floatingCandidates && !fieldKind.direct
+        strip.floatingEnabled = settings.floatingCandidates && !fieldKind.direct
         // 前の欄で頼んだまま出せなかった絵文字の一覧を、後から出さない。同じ欄の入力のやり直しでは残す。
         if (!restarting) emoji.cancelPending()
         emojiKey = settings.emojiKey
         toggleKey = settings.toggleKey
-        floating?.vertical = settings.verticalCandidates
+        strip.vertical = settings.verticalCandidates
         // 欄の種類は、アプリが決めた値で、入力内容ではない。
         trace {
             "startInput inputType=0x${type.toString(16)} imeOptions=0x${attribute.imeOptions.toString(16)} " +
                 "direct=${fieldKind.direct} raw=${fieldKind.raw}"
         }
-        if (floatingEnabled) {
+        if (strip.floatingEnabled) {
             val accepted = currentInputConnection?.requestCursorUpdates(
                 InputConnection.CURSOR_UPDATE_IMMEDIATE or InputConnection.CURSOR_UPDATE_MONITOR,
             )
@@ -260,17 +256,17 @@ class FudehakobiImeService : InputMethodService() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
-        floating?.recreateView()
+        strip.onConfigurationChanged()
         emoji.onConfigurationChanged()
         super.onConfigurationChanged(newConfig)
     }
 
     override fun onUpdateCursorAnchorInfo(info: CursorAnchorInfo) {
-        if (floatingEnabled) floating?.updateAnchor(info)
+        strip.updateAnchor(info)
     }
 
     override fun onFinishInput() {
-        floating?.dismiss()
+        strip.dismissFloating()
         controller?.reset()
         composingShown = false
         super.onFinishInput()
@@ -292,28 +288,27 @@ class FudehakobiImeService : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         updateGuide()
-        // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
-        showSelfRequested = false
+        strip.onStartInputView()
         emoji.showPending()
-        trace { "startInputView ${windowState()}" }
+        trace { "startInputView ${strip.windowState()}" }
     }
 
     override fun onStartCandidatesView(info: EditorInfo?, restarting: Boolean) {
         super.onStartCandidatesView(info, restarting)
-        trace { "startCandidatesView ${windowState()}" }
+        trace { "startCandidatesView ${strip.windowState()}" }
     }
 
     override fun onWindowShown() {
         super.onWindowShown()
         emoji.showPending()
-        trace { "windowShown ${windowState()}" }
+        trace { "windowShown ${strip.windowState()}" }
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
-        floating?.dismiss()
+        strip.dismissFloating()
         emoji.onWindowHidden()
-        trace { "windowHidden ${windowState()}" }
+        trace { "windowHidden ${strip.windowState()}" }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
@@ -427,7 +422,7 @@ class FudehakobiImeService : InputMethodService() {
         currentInputConnection?.finishComposingText()
         composingShown = false
         c.reset()
-        updateStrip(ViewState())
+        strip.update(ViewState())
     }
 
     private fun toggle(c: LiveConversionController) {
@@ -435,8 +430,8 @@ class FudehakobiImeService : InputMethodService() {
         japanese = !japanese
         render(text, ViewState())
         // 切り替えた結果が分かるように、少しの間だけ状態を出す。
-        showStrip(ViewState())
-        handler.postDelayed({ if (c.isIdle) showStrip(null) }, 800)
+        strip.show(ViewState())
+        handler.postDelayed({ if (c.isIdle) strip.show(null) }, 800)
     }
 
     private fun captureContext() =
@@ -461,7 +456,7 @@ class FudehakobiImeService : InputMethodService() {
             }
             if (!fieldKind.raw) {
                 if (state.segments.isNotEmpty()) {
-                    ic.setComposingText(decorate(state), 1)
+                    ic.setComposingText(composingText(state), 1)
                     composingShown = true
                 } else if (composingShown) {
                     ic.setComposingText("", 1)
@@ -471,71 +466,7 @@ class FudehakobiImeService : InputMethodService() {
             }
             ic.endBatchEdit()
         }
-        updateStrip(state)
-    }
-
-    /**
-     * 候補欄に [state] を出す。null なら隠す。
-     *
-     * 設定が「入力中の文字の近く」で、アプリからカーソルの位置が届いていれば、浮かせて出す（[FloatingCandidates]）。
-     * そうでなければ、画面下部の候補欄に出す。
-     *
-     * 候補欄の親（枠組みの fullscreenArea）の表示は、枠組みが全画面かどうかを決めたときの候補欄の状態に
-     * 合わせたきり、[setCandidatesViewShown] では変わらない。候補欄を隠した状態で決まると、後から出しても
-     * 親が隠れたままで見えない。[setExtractViewShown] を切り替えると枠組みが親の表示を合わせ直すので、
-     * 往復させて元の値に戻す。全画面にはしないので、抽出表示そのものには影響しない。
-     *
-     * 利用者が戻る操作などで IME のウィンドウを閉じた後は、IME の側から候補欄だけを出しても画面に出ない。
-     * システムにウィンドウを出すよう頼み直す。頼むのは、入力欄ごと、閉じるたびに 1 回。変換が終わっても閉じ直さない。入力欄に入った直後と同じ状態に戻る。
-     */
-    private fun showStrip(state: ViewState?) {
-        val shown = state != null
-        val preedit = if (fieldKind.raw) state?.text else null
-        val decor = window?.window?.decorView
-        // ウィンドウが要求済みでない間（出し直しを頼んで待っている間を含む）は、浮かせない。
-        // 下で候補欄を隠すとウィンドウごと閉じ、浮かせた表示も一緒に消える。
-        val floated = state != null && floatingEnabled && decor != null && isShowInputRequested &&
-            window?.isShowing == true &&
-            floating?.show(decor, state, japanese, preedit) == true
-        if (!floated) floating?.dismiss()
-        if (state != null && !floated) candidateView?.show(state, japanese, preedit)
-        setCandidatesViewShown(shown && !floated)
-        setExtractViewShown(false)
-        setExtractViewShown(true)
-        if (isShowInputRequested) {
-            showSelfRequested = false
-        } else if (shown && !showSelfRequested) {
-            // 頼みは後から届く。届くまでの間や、通らなかったときに、打鍵のたびに頼み直さない。
-            showSelfRequested = true
-            trace { "requestShowSelf" }
-            requestShowSelf(0)
-        }
-    }
-
-    private fun updateStrip(state: ViewState) {
-        val visible = state.phase != Phase.IDLE &&
-            (fieldKind.raw || state.candidates.isNotEmpty() || state.corrected)
-        showStrip(if (visible) state else null)
-        trace {
-            "strip phase=${state.phase} segments=${state.segments.size} candidates=${state.candidates.size} " +
-                "focused=${state.focusedCandidate != null} corrected=${state.corrected} want=$visible ${windowState()}"
-        }
-        // 配置が済んだ後の状態も見る。記録しないときは、処理を積まない。
-        if (visible && tracing) candidateView?.post { trace { "strip after layout ${windowState()}" } }
-    }
-
-    private fun windowState(): String {
-        val strip = candidateView
-        val decor = window?.window?.decorView
-        val config = resources.configuration
-        return "inputRequested=$isShowInputRequested inputShown=$isInputViewShown " +
-            "evaluateInput=${super.onEvaluateInputViewShown()} keyboard=${config.keyboard} hardHidden=${config.hardKeyboardHidden} " +
-            "window=${window?.isShowing} decorHeight=${decor?.height} " +
-            "imeInset=${decor?.rootWindowInsets?.isVisible(WindowInsets.Type.ime())} " +
-            "stripAttached=${strip?.isAttachedToWindow} stripParentShown=${(strip?.parent as? View)?.isShown} " +
-            "areaVisibility=${(strip?.parent?.parent as? View)?.visibility} " +
-            "stripShown=${strip?.isShown} stripSize=${strip?.width}x${strip?.height} " +
-            "floating=${floating?.isShowing} anchor=${floating?.hasAnchor}"
+        strip.update(state)
     }
 
     private companion object {
