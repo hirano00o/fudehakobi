@@ -152,7 +152,7 @@ class SettingsActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
 
-    /** 画面の右上のメニュー（︙）に「このアプリについて」を置く。選ぶと、小さな窓で出す。 */
+    /** 画面の右上のメニュー（︙）に「このアプリについて」を置く。選ぶと、小さな窓で出す。メニューは、テーマにアクションバーがあるので出る。 */
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menu.add(ABOUT_TITLE).apply {
             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
@@ -165,6 +165,8 @@ class SettingsActivity : Activity() {
     }
 
     private fun showAbout() {
+        // キーの受け取りの途中なら、やめる。窓を閉じた後に、受け取りが続いたままにしない。
+        capture(null)
         val dialog = AlertDialog.Builder(this)
             .setTitle(ABOUT_TITLE)
             .setMessage(aboutText())
