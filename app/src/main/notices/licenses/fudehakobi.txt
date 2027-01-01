@@ -1,0 +1,3 @@
+このアプリ。
+Copyright 2026 hirano00o
+Apache License 2.0 で提供する。全文は、一覧の「Apache License 2.0（全文）」にある。

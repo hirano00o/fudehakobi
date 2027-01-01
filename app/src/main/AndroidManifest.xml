@@ -42,6 +42,9 @@
         <activity
             android:name=".settings.UserDictionaryActivity"
             android:exported="false" />
+        <activity
+            android:name=".settings.LicensesActivity"
+            android:exported="false" />
 
         <!--
             絵文字ピッカーの依存物（emoji2）は、起動時に Google Play 開発者サービスから絵文字のフォントを

@@ -1,0 +1,3 @@
+絵文字の一覧（Emoji2 Emoji Picker）と、それが使うライブラリ。https://developer.android.com/jetpack/androidx
+含まれるもの: androidx.activity, annotation, annotation-experimental, appcompat, appcompat-resources, arch.core, collection, concurrent-futures, core, core-ktx, cursoradapter, customview, drawerlayout, emoji2, emoji2-emojipicker, emoji2-views-helper, fragment, interpolator, lifecycle, loader, recyclerview, resourceinspection-annotation, savedstate, startup-runtime, tracing, vectordrawable, vectordrawable-animated, versionedparcelable, viewpager
+Apache License 2.0。全文は、一覧の「Apache License 2.0（全文）」にある。

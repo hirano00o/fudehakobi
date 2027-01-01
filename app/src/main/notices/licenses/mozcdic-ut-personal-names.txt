@@ -1,0 +1,8 @@
+辞書に足した語（人名）。https://github.com/utuhiro78/mozcdic-ut-personal-names
+Apache License 2.0。全文は、一覧の「Apache License 2.0（全文）」にある。
+このアプリでの変更: Mozc の辞書にない語だけを選び、品詞をすべて「名詞,一般」にし、コストを計算し直して、Mozc の辞書データに足している。
+下は、この辞書の LICENSE。
+
+------------------------------------------------------------
+
+Apache License, Version 2.0

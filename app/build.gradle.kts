@@ -73,6 +73,9 @@ android {
         }
     }
 
+    // ライセンスの表示に使う文面。assets は scripts/ が生成するもの（git に入れない）なので、別の場所に置いて同梱する。
+    sourceSets["main"].assets.srcDir("src/main/notices")
+
     androidResources {
         noCompress += listOf("gguf", "data")
     }
@@ -95,6 +98,8 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+    // LicensesAssetsTest が読む。変えたら、テストをやり直す。
+    inputs.dir("src/main/notices")
     testLogging {
         // 通った件数を CI の記録で確かめられるように、成功も出す（core と同じ）。
         events("passed", "failed", "skipped")
