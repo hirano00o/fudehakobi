@@ -10,13 +10,14 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
   - 参考: この CI の環境で、読み 10 文字前後の p50 は 60〜130 ms（実行ごとに揺れる）。端末の速度の目安にはならない
 - 変換制御・Mozc 2.28・nagamochi をつないだ通しの動作（`NagamochiIntegrationTest`）。「この記事は来月の雑誌」の後の「にのります」が、Mozc の「に乗ります」から「に載ります」に変わり、Enter でそれが確定する。「駅前からバス」の後では補正が出ない
   - モデルはテスト用のコマンド（`corrector_cli`）経由で、2 スレッド、時間切れ 30 秒で呼ぶ。アプリの経路（`LocalCorrector`、JNI、`FudehakobiImeService`）は通らない
-- Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug` と `:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
-- できた debug の APK が権限を 1 つも要求しないこと
+- Gradle 8.11.1 と AGP 8.7.3 による `:app:assembleDebug`、`:app:assembleRelease`（署名なし。コードの縮小が通ること）、`:app:lintDebug`。`libmozc.so`、`mozc.data`、モデルは入れていない
+- できた debug と release の APK が権限を 1 つも要求しないこと
+- release の APK がデバッグ可能でないこと。コードの縮小の後も、ネイティブのライブラリが名前で探すメソッド（`MozcJni`、`NativeCorrector`）と、protobuf が名前で探すフィールドが残っていること（`scripts/check_release_apk.sh`。縮小で残すものの指定を外すと、この検査が失敗することを手元で見た）
 
 `.github/workflows/apk.yml` が確かめるもの（手動で実行するか、`scripts/build_mozc.sh` や `scripts/fetch_deps.sh` など、このワークフローの `paths` にあるファイルを変えたとき）。
 
 - `scripts/build_mozc.sh` による、固定した版の Mozc の `libmozc.so`（arm64-v8a）と `mozc.data` のビルド
-- それらとモデルを入れた debug の APK のビルド。APK に `libmozc.so`、`libfudehakobi_ai.so`、`mozc.data`、モデルが入っていて、権限を要求しないこと。APK は約 115 MB（成果物の zip は約 94 MB）
+- それらとモデルを入れた release の APK のビルド。APK に `libmozc.so`、`libfudehakobi_ai.so`、`mozc.data`、モデルが入っていて、権限を要求せず、上の `scripts/check_release_apk.sh` が通ること。署名は別のジョブ（`sign`）が行い、固定の鍵で署名されていることを確かめる（main と手動の実行だけ。PR では署名しない）。debug の APK を作っていたときは約 115 MB（成果物の zip は約 94 MB）だった。release では測り直していない
   - キャッシュがないとき、全体で約 25 分かかった。キャッシュがあるときは約 4 分半
 
 手元で一度確かめたもの。
@@ -27,6 +28,7 @@ CI（GitHub Actions、x86_64、2 CPU）が PR ごとに確かめるもの。
 
 ## 未確認
 
+- **release の APK の実機での動作**。配る APK を、debug から release（デバッグ不可、コードを縮小）に変えた。縮小で残すものの指定（`app/proguard-rules.pro`）が足りないと、Mozc や AI 補正の読み込み、変換の命令のやり取り（protobuf）が実機で失敗する。CI が見るのは、縮小後の APK に、ネイティブのライブラリと protobuf が名前で探すものが残っていることだけで、動かしてはいない。**これまでの実機の確認は、すべて debug の APK でのもの**
 - アイコン（藍の地に、筆の払いと朱の点）。丸や角丸に切り抜かれる形式（地と絵柄を分けたもの）で、壁紙の色に合わせる単色のアイコン（Android 13 以降）にも対応させた。**実機での見た目は未確認**（ホーム画面、IME の一覧、単色のアイコン）
 - **日本語／英数を切り替えるキーの登録**（設定画面の「キーの割り当て」）。登録してよいキーの判定（`KeyChord`）はテストで確かめた。設定画面でキーを受け取って保存するところと、IME が登録したキーで切り替えるところは、**実機では未確認**。切り替えキーを替えたあとの Ctrl+Space は、ほかの Ctrl の組み合わせと同じに扱われる（Mozc に渡る）。そのとき何が起きるかも未確認
 - 設定画面の「速度の測定」を、デバッグ可能な版（debug）でだけ出すようにした。配る版（release）で出ないことは、**実機では未確認**
@@ -151,8 +153,8 @@ Pixel 9 Pro（CPU 8 個）、nagamochi v1 Stage 2（Q5_K_M）、例文 5 つを 
    - 途中でやめた直後に測り直すと、前の計測のスレッドが終わるまで CPU を取り合う。少し待ってから測り直す
    - 判断の目安: 読み 10 文字前後の p50 が 250 ms を超えるなら、小さいモデルを検討する
    - スレッド数が多すぎると、遅くなるのではなく時間切れになる（上の「未確認」）。使える CPU 数を超えない値にする
-2. 実機で確認する。APK は、GitHub の Actions で「APK」を手動実行すると、成果物 `fudehakobi-debug-apk` として 7 日間残る
-   - CI の APK は、シークレット（`DEBUG_KEYSTORE_BASE64`、`DEBUG_KEYSTORE_PASSWORD`）に置いた鍵で毎回署名する。同じ鍵なので、同じパッケージ名の前の APK の上に入れられるはずだが、端末では未確認（名前を変える前の APK の上には入らない）。これより前に作った APK が入っている場合は、鍵が違うので先にアンインストールする（学習内容は消える）
+2. 実機で確認する。APK は、GitHub の Actions で「APK」を手動実行すると、成果物 `fudehakobi-apk` として 7 日間残る
+   - CI の APK は、Environment のシークレット（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`）に置いた公開用の鍵で署名する。main では自動で、ブランチでは手動の実行に利用者が承認を出したときだけ署名する（PR の自動の実行では、署名した APK はできない）。同じ鍵なので、同じパッケージ名の前の APK の上に入れられるはずだが、端末では未確認（名前を変える前の APK の上には入らない）。debug の鍵で署名していたころの APK が入っている場合は、鍵が違うので先にアンインストールする（設定、登録した語、学習内容は消える。登録した語は、先に書き出す）
    - 上の「見つかった不具合」が直ったか
    - 入力ビューが閉じた状態で、Space の候補欄や予測候補が画面に見えるか（確かめられたのは、入力ビューが出ている状態だけ）
    - AI 補正が出るか、変換の速さ
@@ -166,5 +168,14 @@ Pixel 9 Pro（CPU 8 個）、nagamochi v1 Stage 2（Q5_K_M）、例文 5 つを 
 - THIRD_PARTY.md の内容をアプリ内に表示する
 - 配布の前に、同梱物のライセンスの条件を原文で確かめる（法的な判断はまだしていない）: BSD と MIT の著作権表示を配布物に含めること、CC BY-SA 4.0（トークナイザー）の作者の表示と及ぶ範囲、依存物に NOTICE があるか、Mozc の辞書データの個別の条件
 - フリック入力
+- 署名の鍵を守る GitHub 側の設定（利用者が行う。こちらからは設定を読めないので、できているかは未確認）。順番も守る
+  1. Environment `release` を作り、使えるブランチを `main` に限る。これがないと、ブランチ側のワークフローが `environment: release` と書くだけで、承認なしに鍵を使える
+  2. Environment `release-manual` を作り、承認を必須にする
+  3. 上の保護を設定してから、両方に `RELEASE_KEYSTORE_BASE64` と `RELEASE_KEYSTORE_PASSWORD` を置く
+  4. リポジトリのシークレットに同じ鍵を置いていたら、消す（どのブランチのワークフローからも読めるため）
+- 手動の実行を承認する前に見ること。手動の実行では、そのブランチの `.github/workflows/apk.yml` が使われるので、承認が最後の守りになる。承認の前に、`apk.yml` と `scripts/check_apk_signature.sh` の main との差分を見る
+- 古いシークレットの削除。リポジトリのシークレットの `DEBUG_KEYSTORE_BASE64`、`DEBUG_KEYSTORE_PASSWORD` は使わなくなった。`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD` をリポジトリのシークレットに置いた場合も、Environment に移して消す
+- 署名の鍵の保管。公開用の鍵（別名 `fudehakobi`）をなくすと、同じアプリとしての更新を配れなくなる。GitHub のシークレットからは読み出せないので、キーストアとパスワードを別の場所にも保管する
+- Google Play への提出の形。APK ではなく AAB（`:app:bundleRelease`）が要る。Play アプリ署名で、GitHub で配る APK と同じ鍵を使うか、Google が作る鍵を使うかを決める（鍵が違うと、GitHub 版と Play 版を入れ替えるときにアンインストールが要る）。いずれも未着手
 - 名前の重複と商標の確認。「ふではこび」は、Web 検索 1 回で同名の IME が見つからなかっただけ。商標（J-PlatPat の第 9 類、第 42 類）と Google Play での重複は、未確認
 - 辞書への登録。設定画面の「辞書に語を登録する」で、登録、一覧、削除（選んだ語をまとめて、またはすべて）ができる。「学習内容を消す」では、登録した語は消えない（学習は入力で覚えた分だけ。利用者の指定）。アプリが Mozc のユーザー辞書のファイル（`user_dictionary.db`）を書き、次に入力欄を選んだときに Mozc へ読み直させる（Mozc は改造していない）。実機で、登録、一覧、登録した語が変換に出ること、削除（消した語が変換に出なくなること）、「学習内容を消す」で登録した語が残ることを、利用者が確かめた。**実機で未確認のまま**なのは、登録の前後で学習した変換が残るか。ファイルの取り込みと書き出しもできる。取り込めるのは、Google 日本語入力の形式のテキスト（UTF-8 か、BOM の付いた UTF-16）と、Gboard の書き出し（zip の中の `dictionary.txt`）。書き出しは、Google 日本語入力の形式（UTF-8）。ファイルを選ぶ画面を使うので、権限は要らない。取り込むファイルは 8 MB まで（zip は、展開した量の合計が 8 MB まで、見る項目は 16 個まで）、登録できる語は 50,000 個まで（この 2 つの上限は、利用者の指定ではなく実装で決めた値）。大きさの上限、zip、文字コードの扱いは `core` の `UserDictionaryFile` のテストで確かめた。取り込みと書き出しは、実機で利用者が確かめた（取り込みは、ふではこびが書き出したファイルだけ）。**Gboard や Google 日本語入力が書き出した実物のファイルでの取り込みは、実機でも未確認**（形式は調べた内容に基づく）

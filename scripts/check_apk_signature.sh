@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# APK が、固定の鍵（シークレットに置いたキーストアの別名 hitoiki-debug）で署名されていることを確かめる。
+# APK が、固定の鍵（シークレットに置いたキーストアの別名 fudehakobi）で署名されていることを確かめる。
 # 使い方: scripts/check_apk_signature.sh APK
 #   ANDROID_HOME が必要。証明書の指紋（SHA-256）は秘密ではない。
 set -euo pipefail
 
 # 鍵を作り直してシークレットを入れ替えたら、ここも変える。
 # 変えると、前の鍵の APK の上には入れられなくなる。
-expected=989b245958933d1e22d94ce90bc3ae3252e8226f8e712d72a2409fec8796b686
+expected=b5f2ff76e10e2237e6f3a0a05a506269943d2cd82f76befa2eaff783701fa38b
 
 apk=$1
 : "${ANDROID_HOME:?ANDROID_HOME を設定する}"

@@ -32,9 +32,9 @@ cmake -S native/ai -B build/ai -G Ninja && cmake --build build/ai
 
 `NagamochiIntegrationTest` は、それに加えて `corrector_cli` とモデルが要る（`FUDEHAKOBI_CORRECTOR_CLI`、`FUDEHAKOBI_MODEL`）。CI の `native` ジョブが動かす。
 
-CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi での `corrector_test`、`:app:assembleDebug`、`app` のテスト（`:app:testDebugUnitTest`）、Android lint を行う。Actions は版のタグではなくコミットのハッシュで指定する。
+CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi での `corrector_test`、`:app:assembleDebug`、`:app:assembleRelease`（署名なし。コードの縮小が通ること）、`app` のテスト（`:app:testDebugUnitTest`）、Android lint を行う。Actions は版のタグではなくコミットのハッシュで指定する。
 
-`libmozc.so` とモデルを入れた debug の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` などを変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。署名には、シークレットに置いた固定の鍵（別名 `hitoiki-debug`。名前を変える前に作った鍵で、作り直すまで別名は前のまま）を使う。期待する指紋は `scripts/check_apk_signature.sh` にある。キーストアをリポジトリに入れない。
+`libmozc.so` とモデルを入れた release の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` などを変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。署名は、ビルドとは別のジョブ（`sign`）が、Environment のシークレットに置いた固定の鍵（別名 `fudehakobi`）で行う。main では Environment `release`（main だけが使える）、手動の実行では `release-manual`（利用者の承認が要る）を使う。PR では署名しない。ビルドの手順に鍵を渡さない。リポジトリのシークレットに鍵を置かない（どのブランチのワークフローからも読めてしまう）。配るのは release だけ（debug はデバッグ可能の印が付き、PC からアプリの領域を読み出せる）。期待する指紋は `scripts/check_apk_signature.sh` にある。キーストアをリポジトリに入れない。
 
 `corrector_test` の期待値「精度が高い」は zenz-v3.2-small の出力。nagamochi で違う結果になったら、モデルの読み込みやプロンプトの誤りなのか、モデルの差なのかを切り分けてから直す。
 
