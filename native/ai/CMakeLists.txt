@@ -25,7 +25,9 @@ if(ANDROID)
   set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
   if(ANDROID_ABI STREQUAL "arm64-v8a")
     # dotprod と i8mm は量子化モデルの速度に大きく効く。Pixel 9 は両方に対応する。
-    # 対応しない古い端末では起動時に落ちる。公開するときは実行時に切り替える構成にする。
+    # どの命令を使うかはコンパイルのときに決まるので、対応しない端末でこのライブラリを動かすと落ちる。
+    # アプリは、読み込む前に CPU を調べ、対応しなければ読み込まない（app の ai/CpuFeatures.kt）。
+    # ここの指定を変えたら、CpuFeatures.REQUIRED も合わせる。
     set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+i8mm" CACHE STRING "" FORCE)
   endif()
 endif()

@@ -52,6 +52,11 @@ class LocalCorrector(
     }
 
     private fun load() {
+        // 使えない端末では、モデルを取り出すこともしない。
+        if (!CpuFeatures.correctorSupported) {
+            Log.w(TAG, "AI 補正は使えない（CPU が必要な命令に対応しない）")
+            return
+        }
         val model = Assets.extract(appContext, MODEL_ASSET)
         val loaded = model?.let { NativeCorrector.load(it.path, THREADS, timeoutMs) }
         synchronized(lock) { native = loaded }

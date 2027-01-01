@@ -19,12 +19,16 @@ internal class NativeCorrector private constructor(private var handle: Long) {
     }
 
     companion object {
-        fun load(path: String, threads: Int, timeoutMs: Int): NativeCorrector? = try {
-            System.loadLibrary("fudehakobi_ai")
-            nativeLoad(path.toByteArray(), threads, timeoutMs).takeIf { it != 0L }?.let(::NativeCorrector)
-        } catch (e: UnsatisfiedLinkError) {
-            Log.e("NativeCorrector", "libfudehakobi_ai.so を読み込めない", e)
-            null
+        /** 読み込めなければ null。CPU が対応しない端末（[CpuFeatures]）では、ライブラリを読み込まずに null を返す。 */
+        fun load(path: String, threads: Int, timeoutMs: Int): NativeCorrector? {
+            if (!CpuFeatures.correctorSupported) return null
+            return try {
+                System.loadLibrary("fudehakobi_ai")
+                nativeLoad(path.toByteArray(), threads, timeoutMs).takeIf { it != 0L }?.let(::NativeCorrector)
+            } catch (e: UnsatisfiedLinkError) {
+                Log.e("NativeCorrector", "libfudehakobi_ai.so を読み込めない", e)
+                null
+            }
         }
 
         @JvmStatic private external fun nativeLoad(path: ByteArray, threads: Int, timeoutMs: Int): Long
