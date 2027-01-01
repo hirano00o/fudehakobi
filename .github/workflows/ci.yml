@@ -53,11 +53,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
+      - uses: ./.github/actions/setup-jdk
       - name: Mozc の取得（状態遷移のテスト用）
         run: |
           sudo apt-get update
@@ -77,11 +73,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
+      - uses: ./.github/actions/setup-jdk
       # ビルドは長いので、できたプログラムをキャッシュする。作り直したいときは、キーの v1 を上げる。
       - name: Mozc のプログラムのキャッシュ
         id: mozc
@@ -92,25 +84,13 @@ jobs:
       - name: 依存物の取得
         if: steps.mozc.outputs.cache-hit != 'true'
         run: SKIP_MODEL=1 scripts/fetch_deps.sh
-      # 途中で失敗しても、やり直しのときに済んだ分を使えるようにする。
-      - name: Bazel のキャッシュの復元
-        if: steps.mozc.outputs.cache-hit != 'true'
-        id: bazel
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/bazel_disk_cache
-          key: bazel-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
+      # Bazel のキャッシュの復元、ビルド、Bazel のキャッシュの保存。
       - name: Mozc のビルド
         if: steps.mozc.outputs.cache-hit != 'true'
-        env:
-          BAZEL_DISK_CACHE: ${{ runner.temp }}/bazel_disk_cache
-        run: scripts/build_mozc_helper.sh
-      - name: Bazel のキャッシュの保存
-        if: always() && steps.mozc.outputs.cache-hit != 'true' && steps.bazel.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/mozc-build
         with:
-          path: ${{ runner.temp }}/bazel_disk_cache
-          key: ${{ steps.bazel.outputs.cache-primary-key }}
+          script: scripts/build_mozc_helper.sh
+          bazel-cache-key: bazel-host-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc_helper.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       # mozc_emacs_helper は、決まった場所（/usr/lib/mozc）の mozc_server を起動する。
       - name: Mozc の配置
         run: |
@@ -148,16 +128,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-      - name: モデルのキャッシュ
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: app/src/main/assets/*.gguf
-          key: model-${{ hashFiles('scripts/fetch_deps.sh') }}
+      - uses: ./.github/actions/setup-jdk
+      - uses: ./.github/actions/model-cache
       - name: 依存物の取得
         run: SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       - name: ビルド
@@ -192,11 +164,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
+      - uses: ./.github/actions/setup-jdk
       - name: 依存物の取得（モデルと Mozc の成果物は除く）
         run: SKIP_MODEL=1 SKIP_DICTIONARY=1 scripts/fetch_deps.sh
       # libmozc.so とモデルは入らない。Kotlin と JNI がビルドできることだけを確かめる。
