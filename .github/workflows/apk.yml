@@ -1,6 +1,7 @@
 name: APK
 
-# libmozc.so とモデルを入れた release の APK を作る。Mozc のビルドは時間がかかるので、
+# libmozc.so とモデルを入れた release の APK と、Google Play へ出す形の AAB を作る。AAB は検査するだけで、
+# 署名もせず、成果物にもしない（Play へ上げるときの鍵が未定）。Mozc のビルドは時間がかかるので、
 # 成果物をキャッシュし、取得やビルドの手順が変わったときだけ作り直す。
 on:
   workflow_dispatch:
@@ -18,6 +19,9 @@ on:
       - scripts/fetch_deps.sh
       - scripts/check_apk_signature.sh
       - scripts/check_release_apk.sh
+      - scripts/check_no_permissions.sh
+      - scripts/aab_base_as_apk.sh
+      - scripts/check_page_size.sh
       - app/build.gradle.kts
       - app/proguard-rules.pro
   push:
@@ -37,6 +41,7 @@ jobs:
     timeout-minutes: 180
     env:
       APK: app/build/outputs/apk/release/app-release-unsigned.apk
+      AAB: app/build/outputs/bundle/release/app-release.aab
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,13 +70,21 @@ jobs:
           script: scripts/build_mozc.sh
           bazel-cache-key: bazel-v1-${{ hashFiles('scripts/fetch_deps.sh', 'scripts/build_mozc.sh', 'scripts/add_dictionary_words.py', 'scripts/add_emoticons.py', 'data/emoticons.tsv') }}
       # ここでは署名しない。ビルドの手順（Gradle、Bazel、取得したソース）に、署名の鍵を見せないため。
-      - name: APK のビルド（署名なし）
-        run: ./gradlew :app:assembleRelease
-      - name: APK が配れる形であること（デバッグ不可、縮小で必要なものが残る）
-        run: scripts/check_release_apk.sh "$APK"
-      - name: APK が権限を要求しないこと
-        run: scripts/check_no_permissions.sh "$APK"
-      - name: APK に必要なものが入っていること
+      - name: APK と AAB のビルド（署名なし）
+        run: ./gradlew :app:assembleRelease :app:bundleRelease
+      # AAB のマニフェストは protobuf 形式で、APK 用の検査ではそのまま読めない。
+      # base モジュールを APK と同じ並びに詰め直して、同じ検査にかける。
+      - name: AAB を、APK 用の検査で調べられる形に詰め直す
+        run: scripts/aab_base_as_apk.sh "$AAB" "$RUNNER_TEMP/aab-base.zip"
+      - name: APK と AAB が配れる形であること（デバッグ不可、縮小で必要なものが残る）
+        run: |
+          scripts/check_release_apk.sh "$APK"
+          scripts/check_release_apk.sh "$RUNNER_TEMP/aab-base.zip"
+      - name: APK と AAB が権限を要求しないこと
+        run: |
+          scripts/check_no_permissions.sh "$APK"
+          scripts/check_no_permissions.sh "$RUNNER_TEMP/aab-base.zip"
+      - name: APK と AAB に必要なものが入っていること
         run: |
           files=$(unzip -Z1 "$APK")
           for f in lib/arm64-v8a/libmozc.so lib/arm64-v8a/libfudehakobi_ai.so \
@@ -83,7 +96,15 @@ jobs:
           # ライセンスの表示（THIRD_PARTY.md）の前提が変わる。
           extra=$(grep '^lib/' <<<"$files" | grep -Fxv -e lib/arm64-v8a/libmozc.so -e lib/arm64-v8a/libfudehakobi_ai.so || true)
           [[ -z "$extra" ]] || { echo "APK に、想定していないライブラリがある: $extra" >&2; exit 1; }
-          ls -l "$APK"
+          # AAB の assets とライブラリは、APK と同じ。違えば、上の確認が AAB には当てはまらない。
+          # assets/dexopt（起動を速くするための情報）だけは、APK を作るときに足される。AAB では BUNDLE-METADATA にある。
+          contents() { grep -E '^(assets|lib)/[^/]' | grep -v -e '/$' -e '^assets/dexopt/' | sort; }
+          diff <(contents <<<"$files") <(unzip -Z1 "$AAB" | sed -n 's,^base/,,p' | contents) ||
+            { echo "AAB の assets かライブラリが、APK と違う" >&2; exit 1; }
+          ls -l "$APK" "$AAB"
+      # ページサイズが 16 KB の端末でも読み込めること。Google Play が求める条件と期限は、未確認（docs/status.md）。
+      - name: ネイティブのライブラリが 16 KB のページサイズに対応していること
+        run: scripts/check_page_size.sh "$APK" "$AAB"
       # 署名のジョブに渡すためのもの。署名がないので、端末には入れられない。PR では渡さない。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: github.event_name != 'pull_request'
