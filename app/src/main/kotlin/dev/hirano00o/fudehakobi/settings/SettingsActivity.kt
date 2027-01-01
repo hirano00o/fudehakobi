@@ -302,6 +302,8 @@ class SettingsActivity : Activity() {
         "かな漢字変換: Mozc ${BuildConfig.MOZC_COMMIT}",
         "AI 補正: ${MODEL_ASSET.removeSuffix(".gguf")}",
         "インターネットに接続しません。権限を 1 つも持ちません。",
+        // 文字で出すだけ。開くのは利用者が写して行う（このアプリからは何も開かない）。
+        "ソースコード: $SOURCE_URL",
     ).joinToString("\n")
 
     /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
@@ -384,6 +386,7 @@ class SettingsActivity : Activity() {
     }
 
     private companion object {
+        const val SOURCE_URL = "https://github.com/hirano00o/fudehakobi"
         const val SLIDER_STEP_MS = 50
 
         /** 種別の見出しの上下の空き。上を広く取って、見出しを下の項目に寄せる。 */
