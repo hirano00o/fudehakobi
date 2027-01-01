@@ -6,6 +6,18 @@ plugins {
     alias(libs.plugins.protobuf)
 }
 
+// 設定画面の「このアプリについて」に出す、ビルドの元。取れなければ「不明」と出す。
+val sourceCommit = providers.exec {
+    commandLine("git", "rev-parse", "--short=12", "HEAD")
+    isIgnoreExitValue = true
+}.standardOutput.asText.map { it.trim() }.getOrElse("")
+
+// 同梱する Mozc の版。取得のスクリプトが固定しているコミット。
+val mozcCommit = Regex("""^MOZC_COMMIT=([0-9a-f]{40})$""", RegexOption.MULTILINE)
+    .find(rootProject.file("scripts/fetch_deps.sh").readText())
+    ?.groupValues?.get(1)
+    ?: error("scripts/fetch_deps.sh に MOZC_COMMIT がない")
+
 android {
     namespace = "dev.hirano00o.fudehakobi"
     compileSdk = 35
@@ -16,6 +28,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "SOURCE_COMMIT", "\"$sourceCommit\"")
+        buildConfigField("String", "MOZC_COMMIT", "\"${mozcCommit.take(12)}\"")
         ndk { abiFilters += "arm64-v8a" }
         externalNativeBuild {
             cmake {
@@ -42,6 +56,8 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
+    buildFeatures { buildConfig = true }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
