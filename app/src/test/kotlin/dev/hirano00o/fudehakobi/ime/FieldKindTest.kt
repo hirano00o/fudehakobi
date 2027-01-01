@@ -1,6 +1,7 @@
 package dev.hirano00o.fudehakobi.ime
 
 import android.text.InputType
+import android.view.inputmethod.EditorInfo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -97,5 +98,37 @@ class FieldKindTest {
         val unknownClass = 0x5 or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
         assertEquals(plain, FieldKind.of(unknownClass))
         assertEquals(plain, FieldKind.of(0x5 or InputType.TYPE_TEXT_VARIATION_PASSWORD))
+    }
+
+    @Test
+    fun `ふつうの欄では、設定がオンなら学習する`() {
+        assertEquals(true, FieldKind.of(InputType.TYPE_CLASS_TEXT).mayLearn(setting = true, imeOptions = 0))
+        assertEquals(false, FieldKind.of(InputType.TYPE_CLASS_TEXT).mayLearn(setting = false, imeOptions = 0))
+    }
+
+    @Test
+    fun `アプリが学習を断った欄では学習しない`() {
+        val options = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        assertEquals(false, FieldKind.of(InputType.TYPE_CLASS_TEXT).mayLearn(setting = true, imeOptions = options))
+        assertEquals(true, FieldKind.of(InputType.TYPE_CLASS_TEXT).mayLearn(setting = true, imeOptions = EditorInfo.IME_ACTION_DONE))
+    }
+
+    @Test
+    fun `見えるパスワードの欄では、変換はするが学習しない`() {
+        val visible = FieldKind.of(text(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD))
+        assertEquals(false, visible.direct)
+        assertEquals(false, visible.mayLearn(setting = true, imeOptions = 0))
+    }
+
+    @Test
+    fun `伏せ字のパスワードと数字の欄でも学習しない`() {
+        assertEquals(false, FieldKind.of(text(InputType.TYPE_TEXT_VARIATION_PASSWORD)).mayLearn(setting = true, imeOptions = 0))
+        assertEquals(false, FieldKind.of(text(InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)).mayLearn(setting = true, imeOptions = 0))
+        assertEquals(false, FieldKind.of(InputType.TYPE_CLASS_NUMBER).mayLearn(setting = true, imeOptions = 0))
+    }
+
+    @Test
+    fun `入力の種類がない欄では、設定がオンなら学習する`() {
+        assertEquals(true, FieldKind.of(InputType.TYPE_NULL).mayLearn(setting = true, imeOptions = 0))
     }
 }

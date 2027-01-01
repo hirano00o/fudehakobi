@@ -236,9 +236,8 @@ class FudehakobiImeService : InputMethodService() {
             trace { "requestCursorUpdates accepted=$accepted" }
         }
 
-        val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
-        val learning = settings.learning && !private
-        emoji.mayRecord = learning && !fieldKind.secret
+        val learning = fieldKind.mayLearn(settings.learning, attribute.imeOptions)
+        emoji.mayRecord = learning
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
         engine?.reloadUserDictionaryIfChanged()
