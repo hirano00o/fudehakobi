@@ -13,8 +13,10 @@ python3 scripts/make_english_words_test.py
 actionlint
 # actionlint は、composite action（.github/actions）の中身を見ない。
 # Actions をコミットのハッシュで指定していることは、ワークフローとあわせて、ここで確かめる。
-if grep -rnE '^ *(- )?uses:' .github | grep -vE 'uses: (\./|[^@ ]+@[0-9a-f]{40}( |$))'; then
-  echo "Actions を、コミットのハッシュで指定していない" >&2
+# uses を含む行を広く拾い（引用符つきのキー、{ } の中、字下げの揺れも）、決まった書き方のものだけを通す。
+if grep -rnE "(^|[^A-Za-z0-9_-])[\"']?uses[\"']?[[:space:]]*:" .github | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' |
+  grep -vE '^[^:]+:[0-9]+: *(- )?uses: (\./[^ ]+|[^@ ]+@[0-9a-f]{40})( +#.*)?$'; then
+  echo "Actions を、コミットのハッシュで指定していない（書き方は「uses: 名前@40 桁のハッシュ」か「uses: ./パス」）" >&2
   exit 1
 fi
 
