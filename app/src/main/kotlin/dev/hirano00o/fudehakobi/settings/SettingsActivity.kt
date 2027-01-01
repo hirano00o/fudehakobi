@@ -1,7 +1,6 @@
 package dev.hirano00o.fudehakobi.settings
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
@@ -74,20 +73,16 @@ class SettingsActivity : Activity() {
         val cleared = TextView(this)
         column.addView(
             button("学習内容を消す") {
-                AlertDialog.Builder(this)
-                    .setMessage("変換履歴、AI 補正の採否、最近使った絵文字を消します。元に戻せません。")
-                    .setPositiveButton("消す") { _, _ ->
-                        settings.clearLearningPending = true
-                        // IME が動いていなければ、ここで消せるものだけ消す。変換履歴は、次に IME が動いたときに消える。
-                        Settings.clearLearningNow?.invoke() ?: LearningData.clear(this)
-                        cleared.text = if (settings.clearLearningPending) {
-                            "AI 補正の採否と最近使った絵文字を消しました。変換履歴は、次にふではこびで入力するときに消します。"
-                        } else {
-                            "学習内容を消しました。"
-                        }
+                confirm("変換履歴、AI 補正の採否、最近使った絵文字を消します。元に戻せません。", "消す") {
+                    settings.clearLearningPending = true
+                    // IME が動いていなければ、ここで消せるものだけ消す。変換履歴は、次に IME が動いたときに消える。
+                    Settings.clearLearningNow?.invoke() ?: LearningData.clear(this)
+                    cleared.text = if (settings.clearLearningPending) {
+                        "AI 補正の採否と最近使った絵文字を消しました。変換履歴は、次にふではこびで入力するときに消します。"
+                    } else {
+                        "学習内容を消しました。"
                     }
-                    .setNegativeButton("やめる", null)
-                    .show()
+                }
             },
         )
         column.addView(cleared)
@@ -141,13 +136,8 @@ class SettingsActivity : Activity() {
     private fun showAbout() {
         // キーの受け取りの途中なら、やめる。窓を閉じた後に、受け取りが続いたままにしない。
         shortcutKeys.capture(null)
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(ABOUT_TITLE)
-            .setMessage(aboutText())
-            .setPositiveButton("閉じる", null)
-            .show()
-        // 不具合の報告に写せるように、選べるようにする。
-        dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
+        // 不具合の報告に写せるように、文面を選べる窓で出す。
+        showSelectableText(ABOUT_TITLE, aboutText())
     }
 
     /** 名前、版、ビルドの元、同梱物の版。どのビルドかを見分けるためのもの。 */
