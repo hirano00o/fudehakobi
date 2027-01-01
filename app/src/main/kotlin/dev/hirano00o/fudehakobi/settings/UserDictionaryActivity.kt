@@ -1,7 +1,6 @@
 package dev.hirano00o.fudehakobi.settings
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -213,11 +212,9 @@ class UserDictionaryActivity : Activity() {
             message.text = "消す語を、一覧から押して選んでください。"
             return
         }
-        AlertDialog.Builder(this)
-            .setMessage("選んだ ${chosen.size} 個の語を消しますか。")
-            .setPositiveButton("消す") { _, _ -> save(words.filterIndexed { index, _ -> index !in chosen }, "消しました。") }
-            .setNegativeButton("やめる", null)
-            .show()
+        confirm("選んだ ${chosen.size} 個の語を消しますか。", "消す") {
+            save(words.filterIndexed { index, _ -> index !in chosen }, "消しました。")
+        }
     }
 
     private fun confirmDeleteAll() {
@@ -225,11 +222,9 @@ class UserDictionaryActivity : Activity() {
             message.text = "登録した語はありません。"
             return
         }
-        AlertDialog.Builder(this)
-            .setMessage("登録した語を ${words.size} 個すべて消しますか。元には戻せません。")
-            .setPositiveButton("すべて消す") { _, _ -> save(emptyList(), "すべて消しました。") }
-            .setNegativeButton("やめる", null)
-            .show()
+        confirm("登録した語を ${words.size} 個すべて消しますか。元には戻せません。", "すべて消す") {
+            save(emptyList(), "すべて消しました。")
+        }
     }
 
     private fun save(updated: List<UserWord>, done: String): Boolean = try {

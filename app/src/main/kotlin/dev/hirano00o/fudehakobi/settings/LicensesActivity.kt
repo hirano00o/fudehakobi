@@ -1,11 +1,9 @@
 package dev.hirano00o.fudehakobi.settings
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.ListView
-import android.widget.TextView
 
 /** 設定画面の右上のメニューに出す名前。開く先の画面の題にも使う。 */
 internal const val LICENSES_TITLE = "ライセンス"
@@ -33,11 +31,6 @@ class LicensesActivity : Activity() {
 
     private fun show(file: String, name: String) {
         val text = assets.open("$LICENSES_DIR/$file.txt").bufferedReader().use { it.readText() }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(name)
-            .setMessage(text)
-            .setPositiveButton("閉じる", null)
-            .show()
-        dialog.findViewById<TextView>(android.R.id.message)?.setTextIsSelectable(true)
+        showSelectableText(name, text)
     }
 }
