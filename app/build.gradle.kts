@@ -6,11 +6,14 @@ plugins {
     alias(libs.plugins.protobuf)
 }
 
-// 設定画面の「このアプリについて」に出す、ビルドの元。取れなければ「不明」と出す。
-val sourceCommit = providers.exec {
-    commandLine("git", "rev-parse", "--short=12", "HEAD")
-    isIgnoreExitValue = true
-}.standardOutput.asText.map { it.trim() }.getOrElse("")
+// 設定画面の「このアプリについて」に出す、ビルドの元。取れなければ（git がない、リポジトリでない）空にし、
+// 画面には「不明」と出す。ビルドは止めない。
+val sourceCommit = runCatching {
+    providers.exec {
+        commandLine("git", "rev-parse", "--short=12", "HEAD")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrDefault("")
 
 // 同梱する Mozc の版。取得のスクリプトが固定しているコミット。
 val mozcCommit = Regex("""^MOZC_COMMIT=([0-9a-f]{40})$""", RegexOption.MULTILINE)

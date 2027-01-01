@@ -301,7 +301,7 @@ class SettingsActivity : Activity() {
         "ビルドの元: ${BuildConfig.SOURCE_COMMIT.ifEmpty { "不明" }}",
         "かな漢字変換: Mozc ${BuildConfig.MOZC_COMMIT}",
         "AI 補正: ${MODEL_ASSET.removeSuffix(".gguf")}",
-        "通信しません。権限を 1 つも持ちません。",
+        "インターネットに接続しません。権限を 1 つも持ちません。",
     ).joinToString("\n")
 
     /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
