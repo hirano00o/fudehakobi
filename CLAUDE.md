@@ -36,6 +36,8 @@ CI（`.github/workflows/ci.yml`）は lint、`core` のテスト、nagamochi で
 
 `libmozc.so` とモデルを入れた release の APK は `.github/workflows/apk.yml` が作る（手動で実行するか、`scripts/build_mozc.sh` か `scripts/fetch_deps.sh` などを変えたとき）。Mozc のビルドは長いので、成果物をキャッシュしている。署名は、ビルドとは別のジョブ（`sign`）が、Environment のシークレットに置いた固定の鍵（別名 `fudehakobi`）で行う。main では Environment `release`（main だけが使える）、手動の実行では `release-manual`（利用者の承認が要る）を使う。PR では署名しない。ビルドの手順に鍵を渡さない。リポジトリのシークレットに鍵を置かない（どのブランチのワークフローからも読めてしまう）。配るのは release だけ（debug はデバッグ可能の印が付き、PC からアプリの領域を読み出せる）。期待する指紋は `scripts/check_apk_signature.sh` にある。キーストアをリポジトリに入れない。
 
+依存物を足す、外す、版を変えるときは、アプリ内のライセンスの表示（`app/src/main/notices/licenses/`。一覧は `index.tsv`）と `THIRD_PARTY.md` を合わせる。文面は、配布元の原文をそのまま載せる。
+
 `corrector_test` の期待値「精度が高い」は zenz-v3.2-small の出力。nagamochi で違う結果になったら、モデルの読み込みやプロンプトの誤りなのか、モデルの差なのかを切り分けてから直す。
 
 ## 対象

@@ -152,16 +152,24 @@ class SettingsActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
 
-    /** 画面の右上のメニュー（︙）に「このアプリについて」を置く。選ぶと、小さな窓で出す。メニューは、テーマにアクションバーがあるので出る。 */
+    /**
+     * 画面の右上のメニュー（︙）に「このアプリについて」と「ライセンス」を置く。
+     * メニューは、テーマにアクションバーがあるので出る。
+     */
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menu.add(ABOUT_TITLE).apply {
+        menuItem(menu, ABOUT_TITLE) { showAbout() }
+        menuItem(menu, LICENSES_TITLE) { startActivity(Intent(this, LicensesActivity::class.java)) }
+        return true
+    }
+
+    private fun menuItem(menu: Menu, title: String, onClick: () -> Unit) {
+        menu.add(title).apply {
             setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
             setOnMenuItemClickListener {
-                showAbout()
+                onClick()
                 true
             }
         }
-        return true
     }
 
     private fun showAbout() {

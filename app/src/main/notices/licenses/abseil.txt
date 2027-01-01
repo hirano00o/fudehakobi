@@ -1,0 +1,2 @@
+Mozc が使う C++ のライブラリ。https://github.com/abseil/abseil-cpp
+Apache License 2.0。全文は、一覧の「Apache License 2.0（全文）」にある。

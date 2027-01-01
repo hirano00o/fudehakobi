@@ -1,0 +1,21 @@
+Mozc の辞書と、辞書に足した地名の元になっているデータ。上は Mozc が添えている表示、下は Mozc UT Place Name Dictionary の LICENSE。
+
+------------------------------------------------------------
+
+Copyright (c) 2010, JAPAN POST SERVICE CO.,Ltd.
+All rights reserved.
+
+郵便事業株式会社は著作権を主張しません。自由に配布していただいて結構です。
+
+------------------------------------------------------------
+
+Copyright (c) 2010, JAPAN POST SERVICE CO.,Ltd.
+All rights reserved.
+
+大口事業所個別番号番号データについては郵便事業株式会社は著作権を主張しません。自由に配布していただいて結構です。郵便事業株式会社への許諾も必要ありません。
+
+------------------------------------------------------------
+
+[Public Domain](https://www.post.japanpost.jp/zipcode/dl/readme.html)
+
+> 郵便番号データに限っては日本郵便株式会社は著作権を主張しません。
