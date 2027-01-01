@@ -38,13 +38,9 @@ class FudehakobiImeService : InputMethodService() {
     private var feedback: FeedbackStore? = null
     private var candidateView: CandidateView? = null
     private var guideView: View? = null
-    private val emojiPanelLazy = lazy { EmojiPanel(this, { recordEmoji }, ::pickEmoji) }
-    private val emojiPanel by emojiPanelLazy
+    private val emoji = EmojiController(this, ::emojiAnchor, { requestShowSelf(0) }, ::pickEmoji)
     private var emojiKey: KeyChord? = null
     private var toggleKey = KeyChord.DEFAULT_TOGGLE
-
-    /** 選んだ絵文字を「最近使った絵文字」に覚えてよい欄か。学習を止めている欄とパスワードなどの欄では覚えない。 */
-    private var recordEmoji = false
     private var floating: FloatingCandidates? = null
 
     /** 候補欄を、入力中の文字の近くに出す設定か。入力欄を選んだときに読む。 */
@@ -53,9 +49,6 @@ class FudehakobiImeService : InputMethodService() {
 
     /** 入力欄とのつながりを通して送ったキー（Enter、Backspace、Delete）。離したときも同じ道で送る。 */
     private val sentKeys = mutableSetOf<Int>()
-
-    /** 絵文字キーを押したが、IME のウィンドウが閉じていた。開いたら絵文字の一覧を出す。 */
-    private var pendingEmoji = false
 
     /** いまの入力欄の種類。入力欄を選んだときに決める。 */
     private var fieldKind = FieldKind.PLAIN
@@ -123,7 +116,7 @@ class FudehakobiImeService : InputMethodService() {
         // 読み込んである採否を消す。ファイルと最近使った絵文字は、IME が動いていなくても消せるので、設定の側で消す。
         feedback?.clear()
         LearningData.clear(this)
-        if (emojiPanelLazy.isInitialized()) emojiPanel.reset()
+        emoji.resetIfCreated()
         settings.clearLearningPending = false
     }
 
@@ -131,7 +124,7 @@ class FudehakobiImeService : InputMethodService() {
         Settings.clearLearningNow = null
         handler.removeCallbacksAndMessages(null)
         floating?.dismiss()
-        if (emojiPanelLazy.isInitialized()) emojiPanel.hide()
+        emoji.hideIfCreated()
         engine?.sync()
         corrector?.close()
         super.onDestroy()
@@ -195,29 +188,16 @@ class FudehakobiImeService : InputMethodService() {
         guideView?.visibility = if (hardKeyboard && engine != null) View.GONE else View.VISIBLE
     }
 
-    /**
-     * 絵文字の一覧を出し入れする。一覧は IME のウィンドウに付けて浮かせるので、ウィンドウが閉じていれば
-     * 出すよう頼み、開いたときに出す（[showPendingEmoji]）。
-     */
+    /** 絵文字の一覧を出し入れする。 */
     private fun toggleEmoji() {
-        if (emojiPanel.isOpen) {
-            emojiPanel.hide()
-        } else {
-            pendingEmoji = !showEmoji()
-            if (pendingEmoji) requestShowSelf(0)
-        }
-        trace { "emoji shown=${emojiPanel.isOpen} pending=$pendingEmoji ${windowState()}" }
+        emoji.toggle()
+        trace { "emoji shown=${emoji.isOpen} pending=${emoji.pending} ${windowState()}" }
     }
 
-    /** 出せたら true。IME のウィンドウが出ていなければ出せない。 */
-    private fun showEmoji(): Boolean {
+    /** 絵文字の一覧を付ける IME のウィンドウ。ウィンドウが出ていなければ null。 */
+    private fun emojiAnchor(): View? {
         val decor = window?.window?.decorView
-        return decor != null && isShowInputRequested && window?.isShowing == true && emojiPanel.show(decor)
-    }
-
-    /** 絵文字キーを押したときに IME のウィンドウが閉じていた。開いたので出す。 */
-    private fun showPendingEmoji() {
-        if (pendingEmoji && showEmoji()) pendingEmoji = false
+        return decor?.takeIf { isShowInputRequested && window?.isShowing == true }
     }
 
     /** 変換中の文字があれば先に確定し、続けて絵文字を入れる。 */
@@ -244,7 +224,7 @@ class FudehakobiImeService : InputMethodService() {
 
         floatingEnabled = settings.floatingCandidates && !fieldKind.direct
         // 前の欄で頼んだまま出せなかった絵文字の一覧を、後から出さない。同じ欄の入力のやり直しでは残す。
-        if (!restarting) pendingEmoji = false
+        if (!restarting) emoji.cancelPending()
         emojiKey = settings.emojiKey
         toggleKey = settings.toggleKey
         floating?.vertical = settings.verticalCandidates
@@ -262,7 +242,7 @@ class FudehakobiImeService : InputMethodService() {
 
         val private = attribute.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0
         val learning = settings.learning && !private
-        recordEmoji = learning && !fieldKind.secret
+        emoji.mayRecord = learning && !fieldKind.secret
         engine?.learning = learning
         engine?.fullWidthSpace = settings.fullWidthSpace
         engine?.reloadUserDictionaryIfChanged()
@@ -281,7 +261,7 @@ class FudehakobiImeService : InputMethodService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         floating?.recreateView()
-        emojiPanel.reset()
+        emoji.onConfigurationChanged()
         super.onConfigurationChanged(newConfig)
     }
 
@@ -314,7 +294,7 @@ class FudehakobiImeService : InputMethodService() {
         updateGuide()
         // システムの要求でウィンドウが開いた。次に閉じられたら、また頼めるようにする。
         showSelfRequested = false
-        showPendingEmoji()
+        emoji.showPending()
         trace { "startInputView ${windowState()}" }
     }
 
@@ -325,15 +305,14 @@ class FudehakobiImeService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
-        showPendingEmoji()
+        emoji.showPending()
         trace { "windowShown ${windowState()}" }
     }
 
     override fun onWindowHidden() {
         super.onWindowHidden()
         floating?.dismiss()
-        emojiPanel.hide()
-        pendingEmoji = false
+        emoji.onWindowHidden()
         trace { "windowHidden ${windowState()}" }
     }
 
