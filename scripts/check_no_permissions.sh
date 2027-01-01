@@ -19,6 +19,8 @@ if [[ $# -ge 1 ]]; then
   aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
   [[ -n "$aapt2" ]] || { echo "aapt2 がない" >&2; exit 1; }
   permissions=$("$aapt2" dump permissions "$1")
+  # マニフェストを読めずに何も出なかったときに、「権限なし」としない。
+  grep -q '^package: ' <<<"$permissions" || { echo "APK のマニフェストを読めない" >&2; exit 1; }
   if grep 'permission' <<<"$permissions"; then
     echo "APK が権限を宣言している" >&2
     exit 1
@@ -26,6 +28,7 @@ if [[ $# -ge 1 ]]; then
   # 依存物の emoji2 は、起動時に Google Play 開発者サービスから絵文字のフォントを取り込む処理を持つ。
   # 入っていないこと（入るなら AndroidManifest.xml で止めてあること）を確かめる。
   manifest=$("$aapt2" dump xmltree --file AndroidManifest.xml "$1")
+  grep -q 'E: application' <<<"$manifest" || { echo "APK のマニフェストを読めない" >&2; exit 1; }
   grep -E 'E: (provider|receiver|service|activity)|name\(0x01010003\)="androidx' <<<"$manifest" || true
   if grep 'EmojiCompatInitializer' <<<"$manifest"; then
     echo "APK が、絵文字のフォントを取り込む処理を含んでいる" >&2
