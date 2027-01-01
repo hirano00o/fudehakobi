@@ -21,8 +21,11 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import dev.hirano00o.fudehakobi.BuildConfig
 import dev.hirano00o.fudehakobi.LearningData
+import dev.hirano00o.fudehakobi.R
 import dev.hirano00o.fudehakobi.ai.CorrectorBenchmark
+import dev.hirano00o.fudehakobi.ai.MODEL_ASSET
 import dev.hirano00o.fudehakobi.ime.KeyChord
 import dev.hirano00o.fudehakobi.ime.KeyMapper
 
@@ -143,6 +146,15 @@ class SettingsActivity : Activity() {
 
         // 速度の測定は開発のためのもの。配る版（release）には出さない。
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) addBenchmark(column)
+
+        section(column, "このアプリについて")
+        // 不具合の報告に写せるように、選べるようにする。
+        column.addView(
+            TextView(this).apply {
+                text = aboutText()
+                setTextIsSelectable(true)
+            },
+        )
 
         setContentView(ScrollView(this).apply { addView(column) }.also(::avoidSystemBars))
     }
@@ -282,6 +294,15 @@ class SettingsActivity : Activity() {
         val modifiers = MODIFIER_NAMES.filter { chord.modifiers and it.first != 0 }.map { it.second }
         return (modifiers + KeyEvent.keyCodeToString(chord.code).removePrefix("KEYCODE_")).joinToString(" + ")
     }
+
+    /** 名前、版、ビルドの元、同梱物の版。どのビルドかを見分けるためのもの。 */
+    private fun aboutText() = listOf(
+        "${getString(R.string.app_name)} ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+        "ビルドの元: ${BuildConfig.SOURCE_COMMIT.ifEmpty { "不明" }}",
+        "かな漢字変換: Mozc ${BuildConfig.MOZC_COMMIT}",
+        "AI 補正: ${MODEL_ASSET.removeSuffix(".gguf")}",
+        "インターネットに接続しません。権限を 1 つも持ちません。",
+    ).joinToString("\n")
 
     /** 種別の見出しを [column] に足す。上を空けて、前の種別と分ける。 */
     private fun section(column: LinearLayout, title: String) {
