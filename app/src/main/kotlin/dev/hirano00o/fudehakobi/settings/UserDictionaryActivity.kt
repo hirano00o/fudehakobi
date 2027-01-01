@@ -5,7 +5,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -35,7 +34,6 @@ class UserDictionaryActivity : Activity() {
         super.onCreate(savedInstanceState)
         title = "辞書"
         store = UserDictionaryStore(MozcEngine.userDictionaryFile(this))
-        val pad = (16 * resources.displayMetrics.density).toInt()
 
         val reading = EditText(this).apply {
             hint = "読み（ひらがな、英数字、記号）"
@@ -49,13 +47,10 @@ class UserDictionaryActivity : Activity() {
             adapter = ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, UserWordPos.entries.map { it.label })
             setSelection(UserWordPos.NOUN.ordinal)
         }
-        val register = Button(this).apply {
-            text = "登録する"
-            setOnClickListener {
-                if (register(reading.text.toString(), word.text.toString(), UserWordPos.entries[pos.selectedItemPosition])) {
-                    reading.text.clear()
-                    word.text.clear()
-                }
+        val register = button("登録する") {
+            if (register(reading.text.toString(), word.text.toString(), UserWordPos.entries[pos.selectedItemPosition])) {
+                reading.text.clear()
+                word.text.clear()
             }
         }
         message = TextView(this)
@@ -64,28 +59,14 @@ class UserDictionaryActivity : Activity() {
             adapter = listed
             choiceMode = ListView.CHOICE_MODE_MULTIPLE
         }
-        val deleteChosen = Button(this).apply {
-            text = "選んだ語を消す"
-            setOnClickListener { confirmDeleteChosen() }
+        val deleteChosen = button("選んだ語を消す") { confirmDeleteChosen() }
+        val deleteAll = button("登録した語をすべて消す") { confirmDeleteAll() }
+        // 種類を絞らない。zip（Gboard の書き出し）も、拡張子のないテキストも選べるようにする。
+        val import = button("ファイルから取り込む") { pick(Intent.ACTION_OPEN_DOCUMENT, "*/*", REQUEST_IMPORT) }
+        val export = button("ファイルに書き出す") {
+            if (words.isEmpty()) message.text = "登録した語はありません。" else pick(Intent.ACTION_CREATE_DOCUMENT, "text/plain", REQUEST_EXPORT)
         }
-        val deleteAll = Button(this).apply {
-            text = "登録した語をすべて消す"
-            setOnClickListener { confirmDeleteAll() }
-        }
-        val import = Button(this).apply {
-            text = "ファイルから取り込む"
-            // 種類を絞らない。zip（Gboard の書き出し）も、拡張子のないテキストも選べるようにする。
-            setOnClickListener { pick(Intent.ACTION_OPEN_DOCUMENT, "*/*", REQUEST_IMPORT) }
-        }
-        val export = Button(this).apply {
-            text = "ファイルに書き出す"
-            setOnClickListener {
-                if (words.isEmpty()) message.text = "登録した語はありません。" else pick(Intent.ACTION_CREATE_DOCUMENT, "text/plain", REQUEST_EXPORT)
-            }
-        }
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
+        val column = pageColumn().apply {
             listOf(reading, word, pos, register, message).forEach(::addView)
             addView(TextView(context).apply { text = "登録した語（押して選ぶと、まとめて消せます）" })
             addView(list, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
