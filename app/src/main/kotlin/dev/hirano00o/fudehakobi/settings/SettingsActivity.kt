@@ -27,6 +27,7 @@ import dev.hirano00o.fudehakobi.BuildConfig
 import dev.hirano00o.fudehakobi.LearningData
 import dev.hirano00o.fudehakobi.R
 import dev.hirano00o.fudehakobi.ai.CorrectorBenchmark
+import dev.hirano00o.fudehakobi.ai.CpuFeatures
 import dev.hirano00o.fudehakobi.ai.MODEL_ASSET
 import dev.hirano00o.fudehakobi.ime.KeyChord
 import dev.hirano00o.fudehakobi.ime.KeyMapper
@@ -86,6 +87,7 @@ class SettingsActivity : Activity() {
         column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
 
         section(column, "AI 補正")
+        if (!CpuFeatures.correctorSupported) column.addView(TextView(this).apply { text = CORRECTION_UNSUPPORTED })
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         slider(
             column,
@@ -414,6 +416,8 @@ class SettingsActivity : Activity() {
         const val ABOUT_TITLE = "このアプリについて"
         const val SOURCE_URL = "https://github.com/hirano00o/fudehakobi"
         const val SLIDER_STEP_MS = 50
+        const val CORRECTION_UNSUPPORTED =
+            "この端末の CPU は AI 補正に必要な命令に対応していないので、AI 補正は使えません。かな漢字変換は使えます。"
 
         /** 種別の見出しの上下の空き。上を広く取って、見出しを下の項目に寄せる。 */
         const val SECTION_GAP_ABOVE_DP = 24

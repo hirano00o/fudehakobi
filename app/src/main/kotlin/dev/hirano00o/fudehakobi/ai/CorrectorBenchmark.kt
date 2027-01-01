@@ -41,8 +41,10 @@ internal class CorrectorBenchmark(
     private fun run() {
         val cpus = Runtime.getRuntime().availableProcessors()
         report("端末 ${Build.MODEL}、CPU $cpus 個、例文 ${CorrectionBenchmark.CASES.size} つを $REPEAT 回ずつ")
-        val model = Assets.extract(appContext, MODEL_ASSET)
-        if (model == null) {
+        val model = if (CpuFeatures.correctorSupported) Assets.extract(appContext, MODEL_ASSET) else null
+        if (!CpuFeatures.correctorSupported) {
+            report("この端末の CPU は AI 補正に必要な命令に対応していないので、測れません")
+        } else if (model == null) {
             report("モデルが同梱されていないので、測れません")
         } else {
             for (threads in THREADS.filter { it <= cpus }) {
