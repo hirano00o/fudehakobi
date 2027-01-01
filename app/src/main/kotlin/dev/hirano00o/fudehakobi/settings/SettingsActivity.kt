@@ -15,6 +15,7 @@ import android.widget.TextView
 import dev.hirano00o.fudehakobi.BuildConfig
 import dev.hirano00o.fudehakobi.LearningData
 import dev.hirano00o.fudehakobi.R
+import dev.hirano00o.fudehakobi.ai.CpuFeatures
 import dev.hirano00o.fudehakobi.ai.MODEL_ASSET
 
 class SettingsActivity : Activity() {
@@ -58,6 +59,7 @@ class SettingsActivity : Activity() {
         column.addView(toggle("未入力時の Space を全角にする", settings.fullWidthSpace) { settings.fullWidthSpace = it })
 
         section(column, "AI 補正")
+        if (!CpuFeatures.correctorSupported) column.addView(TextView(this).apply { text = CORRECTION_UNSUPPORTED })
         column.addView(toggle("AI 補正", settings.correction) { settings.correction = it })
         slider(
             column,
@@ -172,5 +174,7 @@ class SettingsActivity : Activity() {
     private companion object {
         const val ABOUT_TITLE = "このアプリについて"
         const val SOURCE_URL = "https://github.com/hirano00o/fudehakobi"
+        const val CORRECTION_UNSUPPORTED =
+            "この端末の CPU は AI 補正に必要な命令に対応していないので、AI 補正は使えません。かな漢字変換は使えます。"
     }
 }
