@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600&display=block">
+<!-- ストアのフィーチャーグラフィック（1024×500）のもと。ブラウザで 1024×500 の大きさに開いて、画面を撮ると feature-graphic.png になる。
+     絵柄の path は、app/src/main/res/drawable/ic_launcher_foreground.xml を写したもの。アイコンを変えたら、ここも直す。 -->
+<style>
+/* 書体は Shippori Mincho（SIL Open Font License 1.1）。Google Fonts から読む。 */
+html,body { margin:0; }
+/* 字の間を空ける指定が末尾にも空きを作るので、その分だけ左へ寄せて、左右の余白をそろえる。 */
+svg, .t { position:relative; left:-18px; }
+body { width:1024px; height:500px; background:#1F3A5F; display:flex; align-items:center; justify-content:center; gap:36px; font-family:'Shippori Mincho', serif; color:#F7F3EA; }
+svg { width:300px; height:300px; flex:none; }
+.t { display:flex; flex-direction:column; gap:22px; }
+.n { font-size:92px; font-weight:600; letter-spacing:0.06em; line-height:1; }
+.d { font-size:30px; font-weight:600; letter-spacing:0.08em; line-height:1; opacity:.92; }
+.d::before { content:""; display:inline-block; width:12px; height:12px; border-radius:50%; background:#E0633A; margin-right:14px; vertical-align:middle; position:relative; top:-3px; }
+</style>
+<svg viewBox="21 21 66 66"><path fill="#F7F3EA" d="M30,40C40,34 52,36 58,46C64,56 60,68 70,72C74,73.5 78,72 80,70C77,76 70,79 63,76C52,71 55,58 50,50C46,43.5 38,42 30,40Z"/><path fill="#E0633A" d="M74,38m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0"/></svg>
+<div class="t"><div class="n">ふではこび</div><div class="d">物理キーボードのための日本語入力</div></div>
