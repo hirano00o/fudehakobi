@@ -24,6 +24,13 @@ if grep -Fxq "$tag" <<<"$tags"; then
   exit 0
 fi
 
+# リリースのないタグだけが先にあると、--target が効かず、別のコミットを指すタグでリリースができる。
+refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq '.[].ref')
+if grep -Fxq "refs/tags/$tag" <<<"$refs"; then
+  echo "$tag のタグが、リリースなしで先にある。タグを消すか、版の番号を上げる。" >&2
+  exit 1
+fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 asset=$work/fudehakobi-$version.apk

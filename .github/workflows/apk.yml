@@ -211,9 +211,10 @@ jobs:
   # 署名しなかったとき（PR、承認されなかったとき、失敗、実行を止められたとき）は、すぐに消す。
   # 消した後は、署名のジョブだけをやり直すことはできない（渡すファイルがない）。実行を最初からやり直す。
   # このジョブが動かなかったときのために、成果物の保存の日数も、最短の 1 日にしている。
+  # release を待つのは、リリースに渡す APK を、先に消さないため。
   expire:
     if: ${{ always() }}
-    needs: sign
+    needs: [sign, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
