@@ -21,6 +21,12 @@ class EmojiPanelSizeTest {
     }
 
     @Test
+    fun `縦向きの Pixel 9 の既定の表示の大きさでは、上限にかからない`() {
+        // 1080 x 2424 ピクセル、1 dp が 2.625 ピクセル。幅は 1080 - 42 * 2 = 996、高さは 360 dp = 945。
+        assertEquals(EmojiPanelSize(996, 945), EmojiPanelSize.of(1080, 2424, 2300, 2.625f))
+    }
+
+    @Test
     fun `幅が上限ちょうどになる画面では、どちらで決めても同じ幅`() {
         // 452 dp の幅。452 - 32 = 420 dp。
         assertEquals(840, EmojiPanelSize.of(904, 1800, 1700, density)?.width)
