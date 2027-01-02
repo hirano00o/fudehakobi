@@ -1,5 +1,10 @@
 # ふではこび（fudehakobi）
 
+![ふではこび — 物理キーボードのための日本語入力](docs/feature-graphic.png)
+
+[![CI](https://github.com/hirano00o/fudehakobi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/hirano00o/fudehakobi/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 Android 向けの日本語 IME。キーボードを打つ手が止まって一息つくと変換し、ローカル AI が文脈を見て直す。物理キーボードでの入力を優先する。
 
 - **遅延付きライブ変換**: 打鍵が止まると自動で変換し、続きを打つとかなに戻って入力を続けられる
