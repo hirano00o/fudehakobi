@@ -5,8 +5,13 @@ import org.junit.Test
 
 class KeyRouteTest {
     private val viaConnection = setOf(
-        SpecialKey.ENTER, SpecialKey.BACKSPACE, SpecialKey.DELETE,
-        SpecialKey.LEFT, SpecialKey.RIGHT, SpecialKey.UP, SpecialKey.DOWN,
+        SpecialKey.ENTER,
+        SpecialKey.BACKSPACE,
+        SpecialKey.DELETE,
+        SpecialKey.LEFT,
+        SpecialKey.RIGHT,
+        SpecialKey.UP,
+        SpecialKey.DOWN,
     )
 
     private fun route(key: SpecialKey?, typed: Boolean = true, connected: Boolean = true) =

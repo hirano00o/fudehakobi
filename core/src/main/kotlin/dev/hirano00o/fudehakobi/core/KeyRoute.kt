@@ -22,11 +22,18 @@ enum class KeyRoute {
          * @param typed 入力欄に入力の種類がある。ない欄（ターミナルなど）は、キーをそのまま受け取る作り
          * @param connected 入力欄とつながっている
          */
-        fun of(key: SpecialKey?, typed: Boolean, connected: Boolean): KeyRoute = when (key) {
-            SpecialKey.ENTER, SpecialKey.BACKSPACE, SpecialKey.DELETE,
-            SpecialKey.LEFT, SpecialKey.RIGHT, SpecialKey.UP, SpecialKey.DOWN,
-            -> if (typed && connected) CONNECTION else RAW
-            else -> RAW
-        }
+        fun of(key: SpecialKey?, typed: Boolean, connected: Boolean): KeyRoute =
+            if (key in VIA_CONNECTION && typed && connected) CONNECTION else RAW
+
+        /** Enter、削除、カーソルの移動。 */
+        private val VIA_CONNECTION = setOf(
+            SpecialKey.ENTER,
+            SpecialKey.BACKSPACE,
+            SpecialKey.DELETE,
+            SpecialKey.LEFT,
+            SpecialKey.RIGHT,
+            SpecialKey.UP,
+            SpecialKey.DOWN,
+        )
     }
 }
