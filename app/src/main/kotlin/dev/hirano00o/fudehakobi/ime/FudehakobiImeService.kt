@@ -367,7 +367,7 @@ class FudehakobiImeService : InputMethodService() {
     /**
      * こちらで使わなかったキーを、アプリに渡す。
      *
-     * Enter、Backspace、Delete は、入力欄とのつながりを通して送る（[KeyRoute]）。送れなければ、キーのまま渡す。
+     * Enter、Backspace、Delete、矢印は、入力欄とのつながりを通して送る（[KeyRoute]）。送れなければ、キーのまま渡す。
      * Enter に割り当てられた動作（送信、完了、検索など）を IME の側で実行する方法は採らない。キーの Enter を
      * 自分で受けて処理するアプリ（ブラウザのページ内検索で、Enter で次へ進むなど）で、Enter が効かなくなる。
      */
