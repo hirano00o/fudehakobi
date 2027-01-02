@@ -20,7 +20,7 @@ Android 向けの日本語 IME。キーボードを打つ手が止まって一�
 - 絵文字の一覧に、検索の欄はない。肌の色を選ぶ小窓は出ない
 - AI 補正は、文が長いと時間内に終わらず、出ないことがある
 
-細かい制限と、確かめた範囲は [docs/status.md](docs/status.md)、同じ内容を利用者向けにまとめた下書きは [docs/store/listing.md](docs/store/listing.md) にある。
+細かい制限と、確かめた範囲は [docs/status.md](docs/status.md) にある。
 
 ## 動作の条件
 
@@ -69,9 +69,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 core/       変換の状態機械と採否の学習（純粋な Kotlin）
 native/ai/  llama.cpp による推論（C++）と JNI
 app/        InputMethodService、Mozc への接続、設定画面
-scripts/    依存物の取得、Mozc のビルド、lint と APK の検査、端末での速度計測、ストアのアイコンの作成
+scripts/    依存物の取得、Mozc のビルド、lint と APK の検査、端末での速度計測
 data/       辞書に足す自作の顔文字の一覧
-docs/       確認状況、設計、ストアに載せる文面の下書きとアイコン（docs/store/）
+docs/       確認状況、設計、プライバシーポリシー
 ```
 
 設計の理由は [docs/design.md](docs/design.md)、第三者のソフトウェアとモデルは [THIRD_PARTY.md](THIRD_PARTY.md) を参照。
