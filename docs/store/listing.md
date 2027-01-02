@@ -27,7 +27,7 @@ Google Play と GitHub に載せる文面と画像の下書き。**まだ、ど�
 
 ## 詳しい説明（上限は 4000 字）
 
-下の枠の中が全文（約 2,300 字）。
+下の枠の中が全文（約 2,400 字）。
 
 ```
 「ふではこび」は、物理キーボードで使う日本語入力（IME）です。US 配列のキーボードでのローマ字入力に対応しています。
@@ -70,6 +70,8 @@ AI 補正は、次の条件をすべて満たす CPU でだけ動きます。
 
 条件を満たさない端末では、AI 補正を止めて、かな漢字変換だけで動くように作っています。その場合は、設定画面の「AI 補正」に、使えないことを表示します。ただし、開発者の手元に条件を満たさない端末がないので、その動作は確かめられていません。
 
+条件を満たさない端末には、たとえば Pixel 6 シリーズ、Pixel 7 シリーズ、Snapdragon 888 を搭載した端末があります。CPU の仕様から判断したもので、実機では確かめていません。
+
 ■ 動作を確かめた端末
 
 ・Pixel 9 シリーズの端末と、キーボード一体型のケース「Clicks」（US 配列）の組み合わせで、AI 補正を含めて確かめました。
@@ -105,7 +107,7 @@ AI 補正は、次の条件をすべて満たす CPU でだけ動きます。
 | --- | --- |
 | 主な機能 | `docs/status.md` の「実機で確かめたこと」、`docs/design.md`、設定画面のコード（`SettingsActivity.kt`）の項目 |
 | 権限と通信 | `AndroidManifest.xml`（`uses-permission` なし、`allowBackup="false"`）、`res/xml/data_extraction_rules.xml`（バックアップと移行から除外）、CI の `scripts/check_no_permissions.sh`、`FieldKind.kt`（パスワードの欄。伏せ字の欄だけが `direct` で、変換しない。見えるパスワードの欄は変換するが、`mayLearn` が学習を止める） |
-| AI 補正が使える端末 | `CpuFeatures.kt`（`atomics`、`asimdrdm`、`crc32` は ARMv8.2 に含まれるもの、`asimddp` が dotprod、`i8mm`。すべての CPU にそろっていること）。`docs/status.md` の「未確認」（対応しない端末での動作） |
+| AI 補正が使える端末 | `CpuFeatures.kt`（`atomics`、`asimdrdm`、`crc32` は ARMv8.2 に含まれるもの、`asimddp` が dotprod、`i8mm`。すべての CPU にそろっていること）。`docs/status.md` の「未確認」（対応しない端末での動作）。条件を満たさない端末の例は、CPU のコアの仕様と、端末が積むコアの組み合わせからの判断（`docs/status.md` の同じ項目。実機の `/proc/cpuinfo` は見ていない） |
 | 動作を確かめた端末 | `docs/status.md` の「実機で確かめたこと」（release の APK での確認を含む）。ケースの製品名「Clicks」は、利用者の報告と決定（2027-01-02:「ケースはClicks keyboardです。」「Clicksは出していいと思います。」） |
 | 動作の条件 | `app/build.gradle.kts`（`minSdk = 30`、`abiFilters += "arm64-v8a"`）。大きさは、CI が作った release の APK（署名の前）の 130,971,261 バイト。AAB は 112,330,313 バイト（Actions の実行 53133911040 の記録） |
 | 分かっている制限 | `docs/status.md`（特定のアプリの入力欄での Enter、絵文字の一覧、AI 補正の時間切れ） |
