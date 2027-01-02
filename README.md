@@ -27,6 +27,14 @@ Android 向けの日本語 IME。キーボードを打つ手が止まって一�
 
 細かい制限と、確かめた範囲は [docs/status.md](docs/status.md) にある。
 
+## 入れ方
+
+[Releases](https://github.com/hirano00o/fudehakobi/releases/latest) から、`fudehakobi-（版の番号）.apk` を Android の端末に落として開く。「提供元不明のアプリ」の確認が出たら、許可して入れる。入れたら「ふではこび」を開き、画面の案内に沿って、キーボードを有効にして切り替える。
+
+- 更新するときは、新しい版の APK を同じように入れる。設定、登録した語、学習内容は残るはずだが、実機では確かめていない。自動では更新されない
+- 落としたファイルは、リリースの説明にある SHA-256 と比べて確かめられる
+- 入力した内容を、外へ送らない。詳しくは[プライバシーポリシー](docs/privacy-policy.md)
+
 ## 動作の条件
 
 - 入れられるのは、Android 11 以降の、64 ビットの ARM の端末（arm64-v8a）。US 配列の物理キーボードが要る。動作を確かめたのは、下の「状態」の端末だけ
@@ -50,7 +58,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 端末で「ふではこび」を開き、IME を有効にして切り替える。
 
-これは、手元で debug の版を作って入れる手順。配る版は、CI（`.github/workflows/apk.yml`）が作って署名する release で、debug は配らない（debug はデバッグ可能の印が付き、PC からアプリの領域を読み出せる）。
+これは、手元で debug の版を作って入れる手順。配る版は、CI（`.github/workflows/apk.yml`）が作って署名し、Releases に出す release で、debug は配らない（debug はデバッグ可能の印が付き、PC からアプリの領域を読み出せる）。
 
 ## 操作（US 配列、ローマ字入力）
 
@@ -74,7 +82,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 core/       変換の状態機械と採否の学習（純粋な Kotlin）
 native/ai/  llama.cpp による推論（C++）と JNI
 app/        InputMethodService、Mozc への接続、設定画面
-scripts/    依存物の取得、Mozc のビルド、lint と APK の検査、端末での速度計測
+scripts/    依存物の取得、Mozc のビルド、lint と APK の検査、リリースの作成、端末での速度計測
 data/       辞書に足す自作の顔文字の一覧
 docs/       確認状況、設計、プライバシーポリシー
 ```

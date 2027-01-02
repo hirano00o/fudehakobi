@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kotlin、シェルスクリプト、ワークフローの lint、Actions をハッシュで指定していることの確認、辞書に語と顔文字を足すスクリプトのテストと、速度を測る例文の一致、権限を宣言していないことの確認。
+# Kotlin、シェルスクリプト、ワークフローの lint、Actions をハッシュで指定していることの確認、辞書に語と顔文字を足すスクリプトのテストと、リリースを作るスクリプトのテスト、速度を測る例文の一致、権限を宣言していないことの確認。
 # ktlint、shellcheck、actionlint が必要。ktlint と actionlint の版は .github/workflows/ci.yml に合わせる。
 # CI の shellcheck は、ランナーに入っている版を使う。
 set -euo pipefail
@@ -10,6 +10,7 @@ shellcheck scripts/*.sh
 python3 scripts/add_dictionary_words_test.py
 python3 scripts/add_emoticons_test.py
 python3 scripts/make_english_words_test.py
+scripts/publish_release_test.sh
 actionlint
 # actionlint は、composite action（.github/actions）の中身を見ない。
 # Actions をコミットのハッシュで指定していることは、ワークフローとあわせて、ここで確かめる。
