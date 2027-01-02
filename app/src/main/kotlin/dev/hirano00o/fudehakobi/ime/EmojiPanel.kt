@@ -57,12 +57,12 @@ internal class EmojiPanel(
         if (popup == null && !failed) popup = create()
         val p = popup ?: return false
         val metrics = parent.resources.displayMetrics
-        val margin = (MARGIN_DP * metrics.density).toInt()
+        val margin = (EmojiPanelSize.MARGIN_DP * metrics.density).toInt()
         val origin = ImePopup.origin(parent)
         val areaBottom = ImePopup.areaBottom(parent, origin) - (BOTTOM_GAP_DP * metrics.density).toInt()
-        val width = metrics.widthPixels - margin * 2
-        val height = minOf((HEIGHT_DP * metrics.density).toInt(), areaBottom - margin)
-        if (height <= 0) return false
+        val (width, height) =
+            EmojiPanelSize.of(metrics.widthPixels, metrics.heightPixels, areaBottom - margin, metrics.density)
+                ?: return false
         this.parent = parent
         // 利用者が動かした分をずらす。画面の外には出さない。
         // 上は、ステータスバーの下まで。見出しが隠れると、つかんで戻せなくなる。
@@ -216,8 +216,6 @@ internal class EmojiPanel(
         }
 
         private const val PREFS = "emoji"
-        private const val HEIGHT_DP = 360
-        private const val MARGIN_DP = 16
         private const val STATUS_BAR_DP = 48
 
         /** 一覧の下端と、IME のウィンドウの上端（ウィンドウがなければ画面の下端）との間。 */
