@@ -5,6 +5,8 @@
 <style>
 /* 書体は Shippori Mincho（SIL Open Font License 1.1）。Google Fonts から読む。 */
 html,body { margin:0; }
+/* 字の間を空ける指定が末尾にも空きを作るので、その分だけ左へ寄せて、左右の余白をそろえる。 */
+svg, .t { position:relative; left:-18px; }
 body { width:1024px; height:500px; background:#1F3A5F; display:flex; align-items:center; justify-content:center; gap:36px; font-family:'Shippori Mincho', serif; color:#F7F3EA; }
 svg { width:300px; height:300px; flex:none; }
 .t { display:flex; flex-direction:column; gap:22px; }
