@@ -255,6 +255,10 @@ class FudehakobiImeService : InputMethodService() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        // 枠組みは、この後で入力をやり直す（onStartInput）。そこで変換の状態を捨てるので、
+        // 変換中の文字があれば、先に表示どおりに確定する。確定しないと、入力欄に未確定の文字だけが残り、
+        // 次に打った文字で置き換わる。
+        controller?.takeIf { !it.isIdle }?.let { render(it.commitDisplayed(), ViewState()) }
         strip.onConfigurationChanged()
         emoji.onConfigurationChanged()
         super.onConfigurationChanged(newConfig)
