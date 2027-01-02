@@ -299,7 +299,8 @@ class FudehakobiImeService : InputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
-        emoji.showPending()
+        // ここではまだウィンドウが見える状態になっていないので、描かれるときに出す。
+        window?.window?.decorView?.let(emoji::showPendingWhenDrawn)
         trace { "windowShown ${strip.windowState()}" }
     }
 

@@ -2,6 +2,7 @@ package dev.hirano00o.fudehakobi.ime
 
 import android.content.Context
 import android.view.View
+import android.view.ViewTreeObserver
 
 /**
  * 絵文字の一覧（[EmojiPanel]）を、いつ出し入れするかを決める。一覧は IME のウィンドウに付けて浮かせるので、
@@ -51,6 +52,25 @@ internal class EmojiController(
     /** 絵文字キーを押したときに IME のウィンドウが閉じていた。開いたので出す。 */
     fun showPending() {
         if (pending && show()) pending = false
+    }
+
+    /**
+     * IME のウィンドウ（[decor]）が次に描かれるときに、頼まれていた一覧を出す。
+     *
+     * 枠組みは、onStartInputView と onWindowShown を呼んだ後で、ウィンドウを見える状態にする
+     * （InputMethodService.showWindow）。その 2 つの中ではまだ [anchor] が null で、[showPending] は出せない。
+     * 描く直前には、ウィンドウは見える状態で、位置も決まっている。
+     */
+    fun showPendingWhenDrawn(decor: View) {
+        if (!pending) return
+        decor.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                // 付けたときの observer は、ウィンドウに付くと使えなくなることがある。いまのものから外す。
+                decor.viewTreeObserver.takeIf { it.isAlive }?.removeOnPreDrawListener(this)
+                showPending()
+                return true
+            }
+        })
     }
 
     /** 頼まれたまま出せなかった一覧を、後から出さない。 */
