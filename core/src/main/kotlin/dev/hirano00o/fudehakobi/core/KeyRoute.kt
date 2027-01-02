@@ -5,9 +5,9 @@ enum class KeyRoute {
     /**
      * 入力欄とのつながりを通して、キーを送る。
      *
-     * ソフトキーボードは、Enter や削除をこのつながりで送る。そこで受け取る作りのアプリでは、物理キーボードの
-     * キーをそのまま渡しても Enter や削除として扱われない。標準の入力欄は、つながりで届いたキーをキーとして
-     * 処理するので、キーをそのまま渡したときと同じに動く。修飾キー（Shift+Enter、Ctrl+Backspace など）も
+     * ソフトキーボードは、Enter や削除、カーソルの移動をこのつながりで送る。そこで受け取る作りのアプリでは、
+     * 物理キーボードのキーをそのまま渡しても、Enter や削除、矢印として扱われない。標準の入力欄は、つながりで届いたキーをキーとして
+     * 処理するので、キーをそのまま渡したときと同じに動く。修飾キー（Shift+Enter、Ctrl+Backspace、Shift+矢印など）も
      * そのまま伝わる。
      */
     CONNECTION,
@@ -23,7 +23,9 @@ enum class KeyRoute {
          * @param connected 入力欄とつながっている
          */
         fun of(key: SpecialKey?, typed: Boolean, connected: Boolean): KeyRoute = when (key) {
-            SpecialKey.ENTER, SpecialKey.BACKSPACE, SpecialKey.DELETE -> if (typed && connected) CONNECTION else RAW
+            SpecialKey.ENTER, SpecialKey.BACKSPACE, SpecialKey.DELETE,
+            SpecialKey.LEFT, SpecialKey.RIGHT, SpecialKey.UP, SpecialKey.DOWN,
+            -> if (typed && connected) CONNECTION else RAW
             else -> RAW
         }
     }
