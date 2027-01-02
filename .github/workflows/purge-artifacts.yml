@@ -24,8 +24,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           # 消すと一覧が詰まるので、いつも 1 ページ目を取り直す。消せないものがあれば、そこで止めて失敗にする。
+          # 消えたのに一覧に残るような場合に回り続けないよう、回数に上限を置く（20 回で 2,000 個まで）。
           total=0
-          while true; do
+          for _ in $(seq 20); do
             ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[].id')
             if [ -z "$ids" ]; then
               break
@@ -36,3 +37,7 @@ jobs:
             done
           done
           echo "消した成果物: $total 個"
+          if [ -n "$ids" ]; then
+            echo "上限の回数に達した。まだ残っているので、もう一度実行する。" >&2
+            exit 1
+          fi
