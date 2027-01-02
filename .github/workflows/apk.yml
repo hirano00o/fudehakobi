@@ -180,10 +180,11 @@ jobs:
 
   # 署名した成果物を、長く置かない。公開のリポジトリの成果物は、GitHub にログインした人ならだれでも落とせる。
   # 署名できたときは、利用者が落とすための時間（15 分）を置いてから、この実行の成果物をすべて消す。
-  # 署名しなかったとき（PR、承認されなかったとき、失敗）は、すぐに消す。
+  # 署名しなかったとき（PR、承認されなかったとき、失敗、実行を止められたとき）は、すぐに消す。
+  # 消した後は、署名のジョブだけをやり直すことはできない（渡すファイルがない）。実行を最初からやり直す。
   # このジョブが動かなかったときのために、成果物の保存の日数も、最短の 1 日にしている。
   expire:
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     needs: sign
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -200,7 +201,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '.artifacts[].id')
+          # 1 つ消せなくても、残りを消す。消せなかったものがあれば、最後に失敗にする。
+          failed=0
           for id in $ids; do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" || failed=1
           done
-          echo "消した成果物: $(wc -w <<<"$ids") 個"
+          echo "消す対象の成果物: $(wc -w <<<"$ids") 個"
+          exit "$failed"
